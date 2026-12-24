@@ -265,6 +265,20 @@ def test_closing_the_page_while_it_waits_for_a_measurement(bench):
     assert [line["result"] for line in bench.saved()] == ["void"]
 
 
+def test_closing_the_screen_waits_until_the_rover_has_stopped(bench):
+    bench = bench("f30 r90")
+    bench.start()
+    bench.do("go")
+    bench.yes()
+    bench.reaches("measure")
+    answer = bench.do("close")
+    assert answer.status_code == 400 and "STOP" in answer.json["message"]
+    bench.page.post("/api/stop")
+    bench.reaches("stopped")
+    assert bench.do("close").json["ok"] and bench.now() is None
+    assert [line["result"] for line in bench.saved()] == ["void"]
+
+
 def test_a_full_disk_loses_nothing(bench, monkeypatch):
     bench = bench("f30")
     bench.start()

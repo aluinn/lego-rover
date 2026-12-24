@@ -447,6 +447,8 @@ class Control:
         if action == "open":
             return self.act("opening the scoring screen", self.open_measuring)
         if action == "close":
+            if self.doing == "a scored try":
+                raise MeasureError("Press STOP first, then close.")
             return self.act("closing the scoring screen", self.close_measuring)
         measuring = self.measuring
         if measuring is None:
