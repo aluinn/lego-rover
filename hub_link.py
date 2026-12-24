@@ -131,8 +131,7 @@ class HubLink(Connection):
         self._handler = handler
 
     def enable_notifications(self):
-        """Start listening to the hub."""
-        threading.Thread(target=self._read_messages, name="hub-reader", daemon=True).start()
+        """Ask the hub to start talking. Its messages wait until start_reading()."""
         self._run(
             self._client.start_notify(
                 MOVE_HUB_HW_UUID_CHAR,
@@ -141,6 +140,16 @@ class HubLink(Connection):
             timeout=CONNECT_TIMEOUT,
         )
         self.write(HUB_HANDLE, ASK_FOR_NAME)
+
+    def start_reading(self):
+        """
+        Begin passing the hub's messages to pylgbst.
+
+        This is separate because pylgbst sets motor_A, led and so on to None
+        while it starts up. If the hub announced its motors before that, they
+        would be wiped out again.
+        """
+        threading.Thread(target=self._read_messages, name="hub-reader", daemon=True).start()
 
     def write(self, handle, data):
         """Send one message to the hub."""
