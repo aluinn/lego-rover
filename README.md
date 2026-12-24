@@ -11,7 +11,7 @@ There is also a simulator, so you can try it without the rover.
 | Phase | What it adds | Built | Simulator tested | Real rover tested |
 | --- | --- | --- | --- | --- |
 | 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
-| 2 | Driving, live distance, the map, calibration | Not yet | ☐ | ☐ |
+| 2 | Driving, live distance, the map, calibration | Yes | ☐ | ☐ |
 | 3 | The language model | Not yet | ☐ | ☐ |
 | 4 | The experiment and its results | Not yet | ☐ | ☐ |
 
@@ -48,20 +48,64 @@ The page always starts in the simulator. To use the real rover:
 3. Press the green button on the hub. You have 20 seconds.
 4. The first time, macOS asks whether your terminal app may use Bluetooth. Choose **Allow**.
 
+### Drive
+
+Hold an arrow button on the page, or an arrow key, and let go to stop. **Space is STOP**, except
+while you are typing. One press goes 50 cm or turns 180° at most, then you press again.
+
+On the real rover, one press goes *about* that far until you calibrate.
+
+### Calibrate the real rover (once)
+
+You need clear floor and a tape measure. Press **Calibrate first** above the arrow buttons.
+There are three short test drives, and each one asks what you saw:
+
+1. **Direction:** did it go forward, go backward or spin round?
+2. **Distance:** it tries to go 30 cm. How far did it really go?
+3. **Turn:** it tries to turn right by half a turn. Which way did it go, and how far?
+
+Then press **Save**. The settings go in `config.json`, which stays on your Mac. Delete that file to
+start again, or change `speed` in it (percent, 40 at most).
+
+### The map
+
+The simulator's position is exact. The real rover cannot measure where it is, so its map is an
+estimate from how far the wheels have turned. Wheels slip, so it drifts. Press **Reset path** to
+make the rover's current position the new starting point.
+
+### The log
+
+Everything that happens is written to a file for each day in `logs/`, one line of JSON at a time.
+Each line says whether it was the simulator or the real rover.
+
 ## Safety
 
-Nothing in Phase 1 can turn a motor. These rules are already in place:
+These rules are in Python, in `safety.py`, so nothing on the page can get round them:
 
+- **Limits for each move:** 50 cm, 180° and 40% speed. Anything else is refused, and nothing moves.
+- **Every move has a time limit,** from 2 to 12 seconds depending on its size.
+- **Only one thing can drive at a time.**
+- **With the distance sensor attached,** the rover will not go forward if something is nearer than
+  10 cm, and it stops if something gets that near during a move. This assumes the sensor points
+  forward.
+- **While you hold a button,** the rover stops if the page is silent for one second.
 - **STOP** is always on screen. It never waits for anything else to finish.
 - The motors are told to stop when you connect, when you disconnect, on Ctrl+C, when the
-  terminal window closes, when the page closes, and when the page goes quiet for 3 seconds.
+  terminal window closes, when the page closes, when the page goes quiet for 3 seconds, and after any error.
 - If Bluetooth drops, STOP cannot reach the rover. The page says so, and the warning stays until
   you confirm the hub is off.
 - Only one page can be in charge at a time.
 - The server listens on 127.0.0.1 only and refuses requests from other websites.
 
-**What it cannot do:** if Python is force-quit or the Mac crashes, no stop command is sent. Be ready
-to switch the hub off by hand: hold its green button until the light goes out.
+**What it cannot do:**
+
+- **It cannot see edges.** Drive on the floor, never on a table or near stairs.
+- The sensor only looks ahead, and only about 25 cm. It can miss dark, thin or low things. Nothing
+  watches behind the rover or while it turns.
+- If Python is force-quit or the Mac crashes, no stop command is sent. The hub should finish the
+  move it was given, 50 cm at most, and then brake by itself.
+
+Always be ready to switch the hub off by hand: hold its green button until the light goes out.
 
 ## If something goes wrong
 
@@ -71,6 +115,8 @@ The page explains the common problems. Some it cannot show:
   because your terminal app has no Bluetooth permission. Open System Settings, Privacy & Security,
   Bluetooth, and turn on your terminal app. Then quit that app, open it again, and retry.
 - **`No module named flask`**: run `source .venv/bin/activate` first.
+- **The rover goes the wrong way or the wrong distance**: calibrate it again.
+- **It says the wheels may be stuck:** check for something caught in them, and check the battery.
 - **`Port 17101 is already in use`**: the page is already running in another terminal window.
 
 ## Run the tests
@@ -88,12 +134,16 @@ python -m pytest
 | `app.py` | Starts the server and decides which rover and which page is in charge |
 | `rover.py` | The real rover |
 | `sim.py` | The simulated rover, with the same methods |
+| `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
+| `calibration.py` | Works out your rover's settings from the test drives |
+| `config.py` | Reads and saves `config.json` |
+| `history.py` | Writes the log files |
 | `hub_link.py` | The Bluetooth connection |
 | `help_text.py` | Plain-English help when connecting fails |
 | `static/` | The page: HTML, CSS, JavaScript and fonts |
 | `tests/` | The tests, including a fake hub |
 
-`safety.py`, `pilot.py` and `evaluate.py` arrive in later phases.
+`pilot.py` and `evaluate.py` arrive in later phases.
 
 ## Notes
 
