@@ -62,8 +62,8 @@ function showMode() {
   $("empty-title").textContent = simulated ? "No simulator results yet" : "No real-rover results";
   $("empty-text").textContent = simulated
     ? "Run the experiment in a terminal, then reload this page:"
-    : "Nothing has been measured on the real rover. evaluate.py only drives the simulator, "
-      + "and simulator results are never shown here.";
+    : "Nothing has been measured on the real rover yet. To start, connect it on the control page and press "
+      + "“Score the rover”. Simulator results are never shown here.";
   $("empty-command").hidden = !simulated;
   $("empty-command").textContent = "python evaluate.py";
 }
@@ -76,6 +76,15 @@ function when({ started }) {
 
 function showRun(run) {
   for (const driver of DRIVERS) showTotal(driver, run.totals[driver]);
+  if (mode === "real") {
+    // Both are normal when you measure by hand, so they are not warnings.
+    if (run.done < run.planned) $("mini-caption").textContent += `. ${run.done} of ${run.planned} done so far`;
+    if (run.void) $("mini-caption").textContent += `. ${run.void} not counted: open an instruction to see why`;
+  }
+  $("method-repeats").textContent = mode === "simulator"
+    ? "Our mini model always gives the same answer to the same words, so its repeated tries always match. "
+      + "They do not make its score more certain."
+    : "Our mini model always gives the same plan for the same words. Repeated tries show how much the driving varies.";
   $("mini-name").textContent = run.models.mini ?? "";
   $("table-title").textContent = `${SETS[run.set] ?? run.set}: ${run.instructions.length}`;
   $("method-set").textContent = run.set === "extra"
@@ -83,17 +92,20 @@ function showRun(run) {
       + "None of their wordings may be used for training."
     : "These are the project's main instructions. None of their wordings may be used to train the mini model.";
   showChart(run);
+  $("graphs").replaceChildren(...run.graphs.map((graph) => showGraph(run, graph)));
   $("instructions").replaceChildren(...run.instructions.map(showInstruction));
 
   $("download").href = `/results/${mode}/${run.file}`;
   $("method-mode").textContent = mode === "simulator"
     ? "The simulator moves exactly as told and has no distance sensor. So this tests how well "
       + "instructions are understood, not how well a real rover drives."
-    : "These tries were made on the real rover.";
+    : "A person measured every move. A try passes if the plan was right, each distance was within 2 cm or 10%, "
+      + "and each turn was within 5° or 10%, whichever is larger. The score is only shown after saving. "
+      + `The model's plan was right in ${run.plans_right} of ${run.done} tries.`;
 
   const notes = everything[mode].unreadable.map(({ file, reason }) => `${file} is not shown: ${reason}.`);
-  if (run.done < run.planned) {
-    notes.push(`This evaluation stopped early: ${run.done} of ${run.planned} tries were made.`);
+  if (run.done < run.planned && mode === "simulator") {
+    notes.push(`This run is not finished: ${run.done} of ${run.planned} tries were made.`);
   }
   warn(notes.join("\n"));
 }
@@ -104,9 +116,9 @@ const outOf = ({ passed, scored }) => `${passed} / ${scored}`;
 
 function showTotal(driver, total) {
   const value = $(`${driver}-value`);
-  value.textContent = total ? outOf(total) : "Not run yet";
-  value.classList.toggle("is-empty", !total);
-  $(`${driver}-caption`).textContent = total
+  value.textContent = total?.scored ? outOf(total) : "Not run yet";
+  value.classList.toggle("is-empty", !total?.scored);
+  $(`${driver}-caption`).textContent = total?.scored
     ? `${Math.round(100 * total.passed / total.scored)}% of tries passed`
     : "Not part of this evaluation";
 }
@@ -136,13 +148,31 @@ function showChart({ groups, totals }) {
   }));
 }
 
+/* ---- graphs to download ------------------------------------------------------------ */
+
+function showGraph(run, { name, title, caption }) {
+  const address = `/graphs/${mode}/${run.file.replace(/\.csv$/, "")}/${name}`;
+  const picture = make("img");
+  Object.assign(picture, { src: `${address}.png`, alt: caption, loading: "lazy", width: 1890, height: 1050 });
+  const link = (text, href) => Object.assign(make("a", "", text), { href, download: "" });
+  const links = make("p", "graph-links");
+  links.append(link("Graph (PNG)", `${address}.png?save`), link("Numbers (CSV)", `${address}.csv`));
+  const words = make("figcaption");
+  words.append(make("h2", "", title), make("p", "", caption), links);
+  const figure = make("figure", "graph");
+  figure.append(picture, words);
+  return figure;
+}
+
 /* ---- every instruction, and every try -------------------------------------------- */
+
+const RESULTS = { pass: "Passed", fail: "Failed", void: "Not counted" };
 
 function showInstruction({ id, group, say, expected, tries }) {
   const row = make("summary", "row");
   row.append(make("span", "number", id), make("span", "say", say), make("span", "type", group));
   for (const driver of DRIVERS) {
-    const scored = tries.filter((one) => one.driver === driver);
+    const scored = tries.filter((one) => one.driver === driver && one.result !== "void");
     const passed = scored.filter((one) => one.result === "pass").length;
     const score = make("span", scored.length ? "score" : "score is-empty", scored.length ? `${passed} / ${scored.length}` : "–");
     score.setAttribute("aria-label", scored.length
@@ -161,9 +191,11 @@ function showTry(one) {
   const entry = make("div", `entry is-${one.result}`);
   const list = make("dl");
   const add = (name, text) => list.append(make("dt", "", name), make("dd", "", text));
-  add("Result", `${one.result === "pass" ? "Passed" : "Failed"}. ${one.reason}`);
+  add("Result", `${RESULTS[one.result]}. ${one.reason}`);
   if (one.tool_calls) add("Planned", one.tool_calls);
-  add("Did", one.did || "Nothing moved");
+  if (one.asked) add("Asked", one.asked);     // only the real rover has these two
+  if (one.measured) add("Measured", one.measured);
+  else add("Did", one.did || "Nothing moved");
   if (one.reply) add("Said", one.reply);
   entry.append(make("p", "", `${NAMES[one.driver]}, try ${one.try}`), list);
   return entry;
