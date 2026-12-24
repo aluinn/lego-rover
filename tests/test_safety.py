@@ -163,7 +163,7 @@ def test_a_brake_that_fails_is_reported_as_danger():
     def broken():
         raise TimeoutError("no answer")
     rover._brake = broken
-    result = rover.hold("forward", lambda: False)
+    result = rover.hold("forward", lambda: not rover.status()["moving"])  # let go once it moves
     assert result.danger and result.problem
 
 
