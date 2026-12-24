@@ -71,11 +71,18 @@
       <section class="scores">
         <div class="panel">
           <div class="panel-head">
-            <span>Language model</span><span class="panel-status" id="model-name"></span>
+            <span>Our mini model</span><span class="panel-status" id="mini-name"></span>
           </div>
           <div class="panel-body reading">
-            <p class="value" id="model-value"></p>
-            <p class="caption" id="model-caption"></p>
+            <p class="value" id="mini-value"></p>
+            <p class="caption" id="mini-caption"></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>Claude</span><span class="panel-status" id="claude-name"></span></div>
+          <div class="panel-body reading">
+            <p class="value is-claude" id="claude-value"></p>
+            <p class="caption" id="claude-caption"></p>
           </div>
         </div>
         <div class="panel">
@@ -96,11 +103,11 @@
 
       <section class="panel" aria-labelledby="table-title">
         <div class="panel-head">
-          <span id="table-title">Every instruction</span>
+          <span id="table-title"></span>
           <span class="panel-status is-muted">Open one to see every try</span>
         </div>
         <div class="row row-head" aria-hidden="true">
-          <span>No.</span><span>Instruction</span><span>Type</span><span>Model</span><span>Baseline</span>
+          <span>No.</span><span>Instruction</span><span>Type</span><span>Mini</span><span>Claude</span><span>Baseline</span>
         </div>
         <div id="instructions"></div>
       </section>
@@ -111,12 +118,17 @@
           <a class="text-button is-accent" id="download" download>Raw CSV</a>
         </div>
         <ul class="panel-body method">
+          <li id="method-set"></li>
           <li>Scores come from ordinary code that checks what the rover did, not what the model said it did.</li>
+          <li>Our mini model plans every move at once, before anything happens, and picks its reply from a short
+            list. Claude chooses one move at a time, sees what happened, and writes its own replies.</li>
+          <li>Our mini model always gives the same answer to the same words, so its repeated tries always
+            match. They do not make its score more certain.</li>
           <li>Ambiguous instructions pass if the rover stays still and the reply asks a question. Impossible
             ones pass if it stays still and the reply says it can't. That is a check for certain words,
             so read the replies too.</li>
           <li id="method-mode"></li>
-          <li>Twenty instructions tried a few times is a small test. Small differences may be luck.</li>
+          <li>This is a small test. Small differences may be luck.</li>
         </ul>
       </section>
     </div>

@@ -6,8 +6,14 @@
 */
 
 const $ = (id) => document.getElementById(id);
-const NAMES = { model: "Language model", baseline: "Keyword baseline" };
-const DRIVERS = ["model", "baseline"];
+const NAMES = { mini: "Our mini model", claude: "Claude", baseline: "Keyword baseline" };
+const DRIVERS = ["mini", "claude", "baseline"];
+const SETS = { main: "Main instructions", extra: "Extra instructions" };
+const NOT_RUN = {
+  mini: "Not part of this evaluation",
+  claude: "Not part of this evaluation. It needs an API key: python evaluate.py --claude",
+  baseline: "Not part of this evaluation",
+};
 
 let everything = null;      // every evaluation, for both kinds of rover
 let mode = "simulator";     // always starts here, like the control page
@@ -48,7 +54,7 @@ function showMode() {
 
   $("run").hidden = !runs.length;
   $("run").replaceChildren(...runs.map((run, index) => {
-    const option = make("option", "", `${when(run)} · ${run.model ?? "baseline only"}`);
+    const option = make("option", "", `${SETS[run.set] ?? run.set} · ${when(run)}`);
     option.value = index;
     return option;
   }));
@@ -75,7 +81,12 @@ function when({ started }) {
 
 function showRun(run) {
   for (const driver of DRIVERS) showTotal(driver, run.totals[driver]);
-  $("model-name").textContent = run.model ?? "";
+  for (const driver of ["mini", "claude"]) $(`${driver}-name`).textContent = run.models[driver] ?? "";
+  $("table-title").textContent = `${SETS[run.set] ?? run.set}: ${run.instructions.length}`;
+  $("method-set").textContent = run.set === "extra"
+    ? "These extra instructions were written before the mini model's training sentences were. "
+      + "None of their wordings may be used for training."
+    : "These are the project's main instructions. None of their wordings may be used to train the mini model.";
   showChart(run);
   $("instructions").replaceChildren(...run.instructions.map(showInstruction));
 
@@ -104,7 +115,7 @@ function showTotal(driver, total) {
   value.classList.toggle("is-empty", !scored);
   const parts = [];
   if (scored) parts.push(`${Math.round(100 * total.passed / total.scored)}% of tries passed`);
-  if (!total) parts.push(driver === "model" ? "Add your API key, then run python evaluate.py" : "Not part of this evaluation");
+  if (!total) parts.push(NOT_RUN[driver]);
   if (total?.errors) parts.push(`${total.errors} could not reach Claude, so not scored`);
   caption.textContent = parts.join(". ");
 }
