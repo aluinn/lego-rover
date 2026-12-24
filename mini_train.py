@@ -13,6 +13,7 @@ the test instructions are never looked at here.
 """
 
 import argparse
+import csv
 import random
 import time
 from datetime import date
@@ -85,6 +86,7 @@ def train(steps=STEPS, size=SIZE, seed=0, path=MODEL_FILE, exam_every=EXAM_EVERY
     nudger = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=0.01)
     pace = torch.optim.lr_scheduler.OneCycleLR(nudger, max_lr=LEARNING_RATE, total_steps=steps, pct_start=0.05)
     supply, best, began = lessons(seed + 1000, exam), -1.0, time.monotonic()
+    record = [["step", "sentences", "exam_percent", "wrongness", "minutes"]]
 
     for step in range(1, steps + 1):
         reads, nexts = (table.to(device) for table in to_tensors(next(supply)))
@@ -99,6 +101,7 @@ def train(steps=STEPS, size=SIZE, seed=0, path=MODEL_FILE, exam_every=EXAM_EVERY
             mark = sit_exam(model, exam, device)
             minutes = (time.monotonic() - began) / 60
             say(f"step {step:6,}   wrongness {wrongness.item():.4f}   exam {mark:6.1%}   {minutes:.1f} minutes", flush=True)
+            record.append([step, step * BATCH, round(100 * mark, 1), round(wrongness.item(), 4), round(minutes, 1)])
             if mark > best:
                 best = mark
                 save(model, {
@@ -106,6 +109,9 @@ def train(steps=STEPS, size=SIZE, seed=0, path=MODEL_FILE, exam_every=EXAM_EVERY
                     "parameters": model.parameters_count(), "steps": step, "sentences": step * BATCH,
                     "exam": round(mark, 4), "minutes": round(minutes, 1), "seed": seed,
                 }, path)
+    # How the exam mark rose, for the learning graph. It is saved next to the model.
+    with open(path.with_suffix(".csv"), "w", newline="", encoding="utf-8") as file:
+        csv.writer(file).writerows(record)
     return best
 
 

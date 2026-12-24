@@ -61,6 +61,7 @@ def test_training_saves_a_model_that_can_be_loaded(tmp_path):
     assert model.size == TINY and about["parameters"] == model.parameters_count()
     assert isinstance(model.write("go forward 10 cm"), str)
     assert "exam" in said[-1]
+    assert path.with_suffix(".csv").read_text().splitlines()[0].startswith("step,sentences,exam_percent")
 
 
 def test_the_exam_is_never_taught():
