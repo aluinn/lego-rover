@@ -1,7 +1,6 @@
-# Secrets: your API key lives in .env and must never be committed
+# Secrets, in case there ever are any
 .env
 .env.*
-!.env.example
 
 # Python
 .venv/
