@@ -12,18 +12,24 @@ import sys
 import threading
 import time
 import webbrowser
+from collections import deque
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
+import config
+from calibration import Calibration, CalibrationError
 from help_text import connection_help
+from history import History
 from rover import Rover
+from safety import MoveRefused
 from sim import SimRover
 
 HOST = "127.0.0.1"   # this Mac only, never the rest of the network
 PORT = 17101         # the LEGO Boost set number (macOS already uses port 5000)
 PAGE_TIMEOUT = 3     # seconds without hearing from the page before we stop
+HOLD_TIMEOUT = 1     # the same, but while a drive button is being held
 LOG_LENGTH = 200     # how many command log entries to keep
 
 log = logging.getLogger("rover.app")
@@ -36,12 +42,16 @@ class Busy(Exception):
 class Control:
     """Decides which rover is in use, which page is in charge, and who may act."""
 
-    def __init__(self, real, simulator):
+    def __init__(self, real, simulator, history=None):
         self.rovers = {"real": real, "simulator": simulator}
         self.mode = "simulator"
         self.page = None                    # the id of the page in charge
         self.last_heard = time.monotonic()  # when that page last spoke to us
         self.doing = None                   # the action in progress, if any
+        self.calibration = None             # a Calibration while that screen is open
+        self.history = history              # writes to logs/, or None in tests
+        self._held = None                   # the id of the button press being held
+        self._released = deque(maxlen=50)   # ids of button presses that have ended
         self._turn = threading.Lock()       # held by whoever is using the rover
         self._entries = []
         self._next_id = 1
@@ -54,8 +64,13 @@ class Control:
 
     # ---- the command log ----------------------------------------------------
 
-    def note(self, kind, text):
-        """Add a line to the command log. kind is "manual" or "error"."""
+    def note(self, kind, text, **details):
+        """
+        Add a line to the command log, and to the file in logs/.
+        kind is "manual" or "error". Any details only go in the file.
+        """
+        if self.history:
+            self.history.write(self.mode, kind, text, **details)
         with self._entries_lock:
             self._entries.append({
                 "id": self._next_id, "kind": kind, "mode": self.mode, "text": text,
@@ -96,6 +111,8 @@ class Control:
 
     def let_go(self):
         """Stop and disconnect everything, and go back to the simulator."""
+        self.close_calibration()
+        self._released.append(self._held)
         for rover in self.rovers.values():
             try:
                 self._leave(rover)
@@ -117,6 +134,7 @@ class Control:
     def set_mode(self, mode):
         def work():
             if mode != self.mode:
+                self.close_calibration()
                 self._leave(self.rover)
                 self.mode = mode
         self.act("changing mode", work)
@@ -138,6 +156,7 @@ class Control:
 
     def disconnect(self):
         def work():
+            self.close_calibration()
             self.rover.disconnect()
             self.note("manual", "Disconnected")
         self.act("disconnecting", work)
@@ -150,8 +169,94 @@ class Control:
 
     def stop(self):
         """STOP does not wait for its turn, so it works during anything else."""
+        self._released.append(self._held)
         self.rover.stop()
         self.note("manual", "Stop")
+
+    # ---- driving ------------------------------------------------------------
+
+    def hold(self, press, direction):
+        """
+        Drive for as long as a button or arrow key is held down.
+
+        press is an id the page makes up for this one press. If the release
+        arrives before the press does, the id is already in _released and
+        nothing moves.
+        """
+        def still_held():
+            heard_lately = time.monotonic() - self.last_heard < HOLD_TIMEOUT
+            return press not in self._released and heard_lately
+
+        def work():
+            if not still_held():
+                return None
+            self._held = press
+            try:
+                return self.note_move(self.rover.hold(direction, still_held))
+            finally:
+                self._held = None
+        return self.act("driving", work)
+
+    def release(self, press):
+        """The button was let go."""
+        self._released.append(press)
+        if press and press == self._held:
+            self.rover.stop()  # brake now, without waiting for the next check
+
+    def note_move(self, result):
+        self.note(
+            "error" if result.problem else "manual", result.message,
+            command=result.command, moved=result.moved, finished=result.finished,
+        )
+        return result
+
+    def reset_path(self):
+        self.act("resetting the path", self.rover.reset_path)
+
+    # ---- calibration --------------------------------------------------------
+
+    def open_calibration(self):
+        if self.mode != "real" or self.rover.status()["connection"] != "connected":
+            raise CalibrationError("Connect to the real rover first.")
+        if self.calibration is None:
+            self.calibration = Calibration(self.rover)
+
+    def close_calibration(self):
+        """Close without saving, and go back to the old settings."""
+        if self.calibration:
+            self.calibration.cancel()
+            self.calibration = None
+
+    def calibrate(self, action, answer):
+        """Do one thing on the calibration screen."""
+        if action == "open":
+            return self.act("opening calibration", self.open_calibration)
+        if action == "close":
+            return self.act("closing calibration", self.close_calibration)
+        calibration = self.calibration
+        if calibration is None:
+            raise CalibrationError("Open the calibration screen first.")
+
+        def test():
+            return self.note_move(calibration.test())
+
+        def save():
+            calibration.save()
+            self.calibration = None
+            self.rover.reset_path()
+            self.note("manual", "Saved the calibration", settings=self.rover.settings)
+
+        work = {
+            "test": test,
+            "answer": lambda: calibration.answer(answer.get("saw"), answer.get("amount")),
+            "repeat": lambda: calibration.repeat(answer.get("step")),
+            "save": save,
+        }.get(action)
+        if work is None:
+            raise CalibrationError("There is no such button.")
+        return self.act("calibrating", work)
+
+    # ---- what the page shows ------------------------------------------------
 
     def status(self, last_id=0):
         return {
@@ -159,6 +264,8 @@ class Control:
             "doing": self.doing,
             "may_be_moving": self.rovers["real"].status()["connection"] == "lost",
             "log": self.entries_after(last_id),
+            "calibrated": self.rovers["real"].settings["calibrated"],
+            "calibration": self.calibration.status() if self.calibration else None,
             **self.rover.status(),
         }
 
@@ -241,6 +348,11 @@ def make_app(control, port=PORT):
             return problem(error.description, error.code)
         if isinstance(error, Busy):
             return problem(str(error), 409)
+        if isinstance(error, CalibrationError):
+            return problem(str(error), 400)
+        if isinstance(error, MoveRefused):
+            control.note("error", str(error))
+            return problem(str(error), 400)
         log.error("Unexpected problem: %r", error)
         control.note("error", str(error) or type(error).__name__)
         return problem(str(error) or type(error).__name__, 500)
@@ -296,6 +408,35 @@ def make_app(control, port=PORT):
         control.blink()
         return jsonify(ok=True)
 
+    def moved(result):
+        """Tell the page how a move went."""
+        if result is None:  # the button was released before the move began
+            return jsonify(ok=True)
+        return jsonify(ok=not result.problem, message=result.message, danger=result.danger)
+
+    @app.post("/api/hold")
+    def hold():
+        asked = request.get_json(silent=True) or {}
+        press = asked.get("press")
+        if not isinstance(press, str) or not press:
+            return problem("Each press needs an id.", 400)
+        return moved(control.hold(press, asked.get("direction")))
+
+    @app.post("/api/release")
+    def release():
+        control.release((request.get_json(silent=True) or {}).get("press"))
+        return jsonify(ok=True)
+
+    @app.post("/api/reset-path")
+    def reset_path():
+        control.reset_path()
+        return jsonify(ok=True)
+
+    @app.post("/api/calibration/<action>")
+    def calibrate(action):
+        result = control.calibrate(action, request.get_json(silent=True) or {})
+        return moved(result if action == "test" else None)
+
     @app.post("/api/hub-is-off")
     def hub_is_off():
         control.hub_is_off()
@@ -320,7 +461,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
     logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide a line per request
 
-    control = Control(real=Rover(), simulator=SimRover())
+    control = Control(real=Rover(config.load()), simulator=SimRover(), history=History())
     address = f"http://{HOST}:{PORT}"
     try:
         # threaded=True gives every request its own thread, so a slow action
