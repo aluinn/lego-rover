@@ -33,6 +33,10 @@ async function poll() {
     const answer = await send("GET", `/api/status?after=${lastEntry}`);
     if (askedAs !== pageId) return;           // the page restarted meanwhile
     if (answer.taken_over) return showTakenOver();
+    if (answer.say_hello) {                   // the server was restarted
+      lastEntry = 0;                          // its log starts again from 1
+      return start();
+    }
     if (shownNotice === "server") hideNotice();
     show(answer);
   } catch {

@@ -212,6 +212,9 @@ def make_app(control, port=PORT):
                 return problem("Requests from other websites are refused.", 403)
             # Any of our pages may press STOP. Only the newest may do more.
             if request.path not in ("/api/hello", "/api/bye", "/api/stop"):
+                if control.page is None:
+                    # We restarted while the page stayed open.
+                    return problem("Please say hello first.", 409, say_hello=True)
                 if page != control.page:
                     return problem("The rover page is open somewhere else.", 409, taken_over=True)
                 control.last_heard = time.monotonic()
