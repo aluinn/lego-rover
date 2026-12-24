@@ -30,9 +30,18 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Add your API key (for the language model only)
+### Add the mini model (optional)
 
-Everything except the instruction box works without a key.
+Our own tiny language model runs on this Mac, free and offline. It needs PyTorch, which takes about
+half a gigabyte of disk space:
+
+```bash
+pip install -r requirements-mini.txt
+```
+
+### Add your API key (for Claude only)
+
+Only the instruction box and `evaluate.py --claude` need a key. Everything else works without one.
 
 1. Make a key at [platform.claude.com](https://platform.claude.com), under API keys. Each
    instruction costs a little money, charged to that account.
@@ -95,21 +104,29 @@ calibrated yet, make the file yourself with just this in it:
 
 ### Run the experiment
 
-`evaluate.py` gives the 20 instructions in `instructions.json` to the language model and to a simple
-keyword matcher, several times each, and saves every try. It only drives the simulator.
+`evaluate.py` gives the same instructions to different drivers, several times each, and saves every
+try. It only drives the simulator.
+
+| Driver | What it is | Cost |
+| --- | --- | --- |
+| Our mini model | A tiny language model trained from scratch on this Mac | Free |
+| Keyword baseline | A simple keyword matcher, with no learning at all | Free |
+| Claude | A very large language model, over the internet | Charged to your Anthropic account |
 
 ```bash
 python evaluate.py
 ```
 
-It asks before it starts, because the model's half is charged to your Anthropic account. Useful extras:
+That runs the two free ones on the 20 main instructions. Useful extras:
 
 ```bash
-python evaluate.py --only 6 --repeats 1
-python evaluate.py --baseline-only
+python evaluate.py --extra
+python evaluate.py --claude --only 6 --repeats 1
+python evaluate.py --claude
 ```
 
-The first is a cheap way to check that your key works. The second needs no key and costs nothing.
+The first uses the 40 extra instructions in `instructions_extra.json`. The second is a cheap way to
+check that your key works. The third runs all three drivers, and asks before it spends anything.
 Ctrl+C stops it early and keeps what is done.
 
 To see the results, run `python app.py` and press **Results** on the page. Open any instruction to
@@ -118,12 +135,12 @@ read exactly what was asked, what the rover did and what the model said.
 **How it is scored.** `scoring.py` is ordinary code. It checks what the rover really did, within
 1 cm and 1°, whatever the model claims.
 
-| Type | How many | It passes if |
-| --- | --- | --- |
-| Simple | 5 | The rover makes the right move, and nothing else |
-| Multi-step | 7 | It makes the right journey, in order, and nothing else |
-| Ambiguous | 4 | It stays still, and the reply asks a question |
-| Impossible | 4 | It stays still, and the reply says it can't |
+| Type | Main | Extra | It passes if |
+| --- | --- | --- | --- |
+| Simple | 5 | 10 | The rover makes the right move, and nothing else |
+| Multi-step | 7 | 14 | It makes the right journey, in order, and nothing else |
+| Ambiguous | 4 | 8 | It stays still, and the reply asks a question |
+| Impossible | 4 | 8 | It stays still, and the reply says it can't |
 
 If Claude cannot be reached, that try is saved as an error and not scored.
 
@@ -131,8 +148,8 @@ If Claude cannot be reached, that try is saved as an error and not scored.
 
 - The last two rows look for a question mark or words such as "can't", so read the replies as well.
 - The simulator moves exactly as told. This tests understanding, not real driving.
-- Twenty instructions tried a few times is a small test. Small differences may be luck.
-- The baseline is deliberately simple, and it gives the same answer every time.
+- This is a small test. Small differences may be luck.
+- The baseline and the mini model give the same answer every time, so repeating them adds no certainty.
 
 **Results so far.** The keyword baseline passed 24 of 60 tries (8 of the 20 instructions, the same
 ones each time). The language model has not been run yet, and nothing has been measured on the real rover.
@@ -210,7 +227,7 @@ The page explains the common problems. Some it cannot show:
 
 ## Run the tests
 
-They need no rover, Bluetooth or API key.
+They need no rover, Bluetooth or API key. Without PyTorch, the mini model's own tests are skipped.
 
 ```bash
 python -m pytest
@@ -223,12 +240,18 @@ python -m pytest
 | `app.py` | Starts the server and decides which rover and which page is in charge |
 | `rover.py` | The real rover |
 | `sim.py` | The simulated rover, with the same methods |
-| `pilot.py` | The language model: its tools, its instructions, and the loop that runs one call at a time |
+| `pilot.py` | Claude: its tools, its instructions, and the loop that runs one call at a time |
 | `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
 | `evaluate.py` | The experiment: runs every instruction and saves the results |
-| `instructions.json` | The 20 instructions, each with its expected outcome |
+| `instructions.json` | The 20 main instructions, each with its expected outcome |
+| `instructions_extra.json` | 40 more, in other words |
 | `scoring.py` | Decides whether the rover did what was asked |
-| `baseline.py` | The keyword matcher that the model is compared with |
+| `baseline.py` | The keyword matcher that the models are compared with |
+| `mini_data.py` | Makes the sentences the mini model learns from |
+| `mini_model.py` | The mini model itself |
+| `mini_train.py` | Trains it |
+| `mini_pilot.py` | Lets it drive, within the same limits |
+| `mini_model.pt` | The trained model |
 | `results.py` | Reads the saved results and counts them for the page |
 | `results/` | The raw results |
 | `calibration.py` | Works out your rover's settings from the test drives |
