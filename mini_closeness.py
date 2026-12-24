@@ -1,7 +1,7 @@
 """
 mini_closeness.py: how close are the test instructions to what the mini model was taught?
 
-    python mini_closeness.py       (about 3 minutes)
+    python mini_closeness.py       (about 2 minutes)
 
 No test wording was used for training, but some sentences came close. This makes the
 training sentences again and finds the test instructions that are one word away from
