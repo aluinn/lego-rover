@@ -534,7 +534,9 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
         if isinstance(error, CalibrationError):
             return problem(str(error), 400)
         if isinstance(error, NoKey):
-            return problem(str(error), 400, help={**KEY_HELP, "reason": str(error)})
+            return problem(str(error), 400, help={
+                **KEY_HELP, "reason": f"{error} Or choose Mini, which is free and needs no key.",
+            })
         if isinstance(error, NoMiniModel):
             return problem(str(error), 400, help={**MINI_HELP, "reason": str(error)})
         if isinstance(error, MoveRefused):
