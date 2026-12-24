@@ -8,10 +8,9 @@ import csv
 import pytest
 
 import evaluate
-import mini_pilot
+import pilot
 import results
-from mini_pilot import NoMiniModel
-from pilot import PilotError
+from pilot import NoModel, PilotError
 from scoring import load_instructions
 
 ALL = load_instructions()
@@ -91,8 +90,8 @@ def test_the_model_drives_within_the_limits(tmp_path, number, code, result, did,
 def test_typing_to_the_model(monkeypatch, capsys):
     typed = iter(["go on a little way", ""])
     monkeypatch.setattr("builtins.input", lambda question: next(typed))
-    monkeypatch.setattr(mini_pilot, "load", lambda: (PretendModel("f50 f20 r90"), {"name": "mini-test", "parameters": 5}))
-    mini_pilot.chat()
+    monkeypatch.setattr(pilot, "load", lambda: (PretendModel("f50 f20 r90"), {"name": "mini-test", "parameters": 5}))
+    pilot.chat()
     printed = capsys.readouterr().out
     assert "Model wrote: f50 f20 r90" in printed and "forward 70, right 90" in printed and "Done." in printed
 
@@ -106,7 +105,7 @@ def test_a_question_never_counts_as_saying_it_cannot(tmp_path, code):
 def test_a_plan_that_breaks_down_counts_as_a_fail(tmp_path, monkeypatch):
     def breaks(*rest, **named):
         raise PilotError("The rover is no longer connected, so the plan was ended.")
-    monkeypatch.setattr(evaluate.MiniPilot, "follow", breaks)
+    monkeypatch.setattr(evaluate.Pilot, "follow", breaks)
     (line,) = run(tmp_path, pick(17))
     assert line["result"] == "fail" and "no longer connected" in line["reason"]
 
@@ -135,9 +134,9 @@ def command(tmp_path, monkeypatch):
     def go(*arguments, model=PretendModel("?far")):
         def load():
             if model is None:
-                raise NoMiniModel("It has not been trained yet.")
+                raise NoModel("It has not been trained yet.")
             return model, {"name": "mini-test"}
-        monkeypatch.setattr(evaluate.mini_pilot, "load", load)
+        monkeypatch.setattr(evaluate.pilot, "load", load)
         evaluate.main(list(arguments))
     return go
 

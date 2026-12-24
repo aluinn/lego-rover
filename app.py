@@ -20,13 +20,12 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 import config
-import mini_pilot
+import pilot
 import results
 from calibration import Calibration, CalibrationError
-from help_text import MINI_HELP, connection_help, model_problem
+from help_text import MODEL_HELP, connection_help
 from history import History
-from mini_pilot import MiniPilot, NoMiniModel
-from pilot import Cancelled
+from pilot import Cancelled, NoModel, Pilot, PilotError
 from rover import Rover
 from safety import MoveRefused
 from sim import SimRover
@@ -48,9 +47,9 @@ class Busy(Exception):
 class Control:
     """Decides which rover is in use, which page is in charge, and who may act."""
 
-    def __init__(self, real, simulator, history=None, load_model=mini_pilot.load):
+    def __init__(self, real, simulator, history=None, load_model=pilot.load):
         self.rovers = {"real": real, "simulator": simulator}
-        self.pilots = {mode: MiniPilot(rover) for mode, rover in self.rovers.items()}
+        self.pilots = {mode: Pilot(rover) for mode, rover in self.rovers.items()}
         self.load_model = load_model
         self._model = None                  # (our mini model, how it was trained), once loaded
         self._model_lock = threading.Lock()
@@ -251,7 +250,7 @@ class Control:
     # ---- the language model -------------------------------------------------
 
     def get_model(self):
-        """Our mini model, loaded the first time it is needed. Raises NoMiniModel."""
+        """Our mini model, loaded the first time it is needed. Raises NoModel."""
         with self._model_lock:
             if self._model is None:
                 self._model = self.load_model()
@@ -307,7 +306,7 @@ class Control:
             pass  # whoever cancelled it has already said so
         except Exception as error:
             log.warning("The plan ended early: %r", error)
-            self.note("error", model_problem(error))
+            self.note("error", str(error) if isinstance(error, PilotError) else f"Something went wrong: {error}")
             try:
                 self.rover.stop()
             except Exception as stop_error:
@@ -496,8 +495,8 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
             return problem(str(error), 409)
         if isinstance(error, CalibrationError):
             return problem(str(error), 400)
-        if isinstance(error, NoMiniModel):
-            return problem(str(error), 400, help={**MINI_HELP, "reason": str(error)})
+        if isinstance(error, NoModel):
+            return problem(str(error), 400, help={**MODEL_HELP, "reason": str(error)})
         if isinstance(error, MoveRefused):
             control.note("error", str(error))
             return problem(str(error), 400)

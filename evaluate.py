@@ -21,9 +21,8 @@ import time
 from datetime import datetime
 
 import baseline
-import mini_pilot
-from mini_pilot import MiniPilot
-from pilot import PilotError
+import pilot
+from pilot import Pilot, PilotError
 from results import FOLDER, read_run
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
 from sim import SimRover
@@ -77,7 +76,7 @@ def one_try(instruction, driver, mini=None):
                 tool_calls.extend(details["calls"])
 
         try:
-            reply = MiniPilot(rover).follow(
+            reply = Pilot(rover).follow(
                 instruction["say"], model, name, tell,
                 may_move=lambda command, words: True, cancelled=lambda: False,
             )
@@ -155,10 +154,10 @@ def main(arguments=None):
 
     drivers, mini = ["baseline"], None
     try:
-        model, about = mini_pilot.load()
+        model, about = pilot.load()
         drivers.append("mini")
         mini = (about["name"], model)
-    except mini_pilot.NoMiniModel as error:
+    except pilot.NoModel as error:
         print(f"Leaving out the mini model. {error}")
 
     folder = FOLDER / "simulator"

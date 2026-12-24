@@ -4,11 +4,9 @@ help_text.py: turns errors into plain-English help for the page.
 
 import os
 
-import anthropic
 from bleak.exc import BleakBluetoothNotAvailableError, BleakBluetoothNotAvailableReason
 
 from hub_link import HubNotFound, PermissionNotAnswered
-from pilot import PilotError
 from rover import HubIncomplete
 
 # macOS gives Bluetooth permission to the app you typed the command in, not to
@@ -99,51 +97,13 @@ def connection_help(error):
 
 # ---- the language model --------------------------------------------------------
 
-KEY_HELP = {
-    "kind": "API key needed",
-    "title": "Add your Anthropic API key",
-    "steps": [
-        # Finder hides files whose names start with a dot, so these steps use Terminal.
-        "Make a key at platform.claude.com, under API keys. Each instruction costs a little money.",
-        "Open a new Terminal window and run: cd ~/Desktop/lego-rover && cp -n .env.example .env",
-        "Then run: open -e .env   Paste your key after ANTHROPIC_API_KEY= and save the file.",
-        "Press Send again. You do not need to restart anything.",
-    ],
-}
-
-
-MINI_HELP = {
+MODEL_HELP = {
     "kind": "Mini model not ready",
     "title": "Set up the mini model",
     "steps": [
         "In the Terminal window that is running this page, press Ctrl+C.",
         "Run: source .venv/bin/activate",
-        "Run: pip install -r requirements-mini.txt",
-        "Run: python app.py   Or choose Claude instead, which needs an API key.",
+        "Run: pip install -r requirements.txt",
+        "Run: python app.py",
     ],
 }
-
-
-def model_problem(error):
-    """Explain in one or two sentences why the language model could not carry on."""
-    if isinstance(error, PilotError):
-        return str(error)
-    if isinstance(error, anthropic.AuthenticationError):
-        return "Anthropic did not accept your API key. Check it in .env."
-    if isinstance(error, anthropic.PaymentRequiredError):
-        return "Your Anthropic account has no credit left. Add some at platform.claude.com, under Billing."
-    if isinstance(error, anthropic.PermissionDeniedError):
-        return "Your API key is not allowed to use this model."
-    if isinstance(error, anthropic.NotFoundError):
-        return "Anthropic has no model with that name. Check \"model\" in config.json."
-    if isinstance(error, anthropic.RateLimitError):
-        return "Too many requests for now. Wait a minute, then try again."
-    if isinstance(error, anthropic.InternalServerError):
-        return "Claude is busy or having problems. Try again in a minute."
-    if isinstance(error, anthropic.APITimeoutError):
-        return "The model took too long to answer. Try again."
-    if isinstance(error, anthropic.APIConnectionError):
-        return "Could not reach Anthropic. Check your internet connection."
-    if isinstance(error, anthropic.APIStatusError):
-        return f"Anthropic refused the request: {error.api_message or error.status_code}"
-    return f"Something went wrong: {error}"

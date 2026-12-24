@@ -10,7 +10,7 @@ import app as app_module
 from app import Control, make_app
 from conftest import wait_until
 from history import History
-from mini_pilot import NoMiniModel
+from pilot import NoModel
 from safety import MoveResult
 from sim import SimRover
 from test_app import Page, PretendRover
@@ -292,7 +292,7 @@ def test_a_missing_model_is_explained(desk):
     desk = desk()
 
     def load():
-        raise NoMiniModel("The mini model needs PyTorch.")
+        raise NoModel("The mini model needs PyTorch.")
     desk.control.load_model = load
     answer = desk.send()
     assert answer.status_code == 400 and "pip install" in str(answer.json["help"]["steps"])
