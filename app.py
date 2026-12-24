@@ -11,17 +11,20 @@ import signal
 import sys
 import threading
 import time
+import uuid
 import webbrowser
 from collections import deque
 
+import anthropic
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 import config
 from calibration import Calibration, CalibrationError
-from help_text import connection_help
+from help_text import KEY_HELP, connection_help, model_problem
 from history import History
+from pilot import REPLY_SECONDS, Cancelled, Pilot
 from rover import Rover
 from safety import MoveRefused
 from sim import SimRover
@@ -31,6 +34,7 @@ PORT = 17101         # the LEGO Boost set number (macOS already uses port 5000)
 PAGE_TIMEOUT = 3     # seconds without hearing from the page before we stop
 HOLD_TIMEOUT = 1     # the same, but while a drive button is being held
 LOG_LENGTH = 200     # how many command log entries to keep
+MAX_LETTERS = 500    # longest instruction
 
 log = logging.getLogger("rover.app")
 
@@ -39,11 +43,32 @@ class Busy(Exception):
     """Something else is already using the rover."""
 
 
+class NoKey(Exception):
+    """There is no API key, so the language model cannot be used."""
+
+
+def make_client():
+    """Connect to Claude with your API key."""
+    key = config.api_key()
+    if key is None:
+        raise NoKey("The language model needs an API key.")
+    if not key.isascii() or not key.isprintable() or " " in key:
+        # Check here, because an error message further on could contain the key.
+        raise NoKey("That does not look like an API key. Copy and paste it again.")
+    return anthropic.Anthropic(api_key=key, timeout=REPLY_SECONDS)
+
+
 class Control:
     """Decides which rover is in use, which page is in charge, and who may act."""
 
-    def __init__(self, real, simulator, history=None):
+    def __init__(self, real, simulator, history=None, make_client=make_client):
         self.rovers = {"real": real, "simulator": simulator}
+        self.pilots = {"real": Pilot(real), "simulator": Pilot(simulator)}
+        self.make_client = make_client
+        self.approve_moves = False          # ask before each of the model's moves
+        self.question = None                # the move waiting for a yes or no
+        self._plan = None                   # an Event for the current instruction,
+                                            # set when it must be cancelled
         self.mode = "simulator"
         self.page = None                    # the id of the page in charge
         self.last_heard = time.monotonic()  # when that page last spoke to us
@@ -67,16 +92,23 @@ class Control:
     def note(self, kind, text, **details):
         """
         Add a line to the command log, and to the file in logs/.
-        kind is "manual" or "error". Any details only go in the file.
+        kind is "manual" for what you do, "error" for problems, and for the
+        language model "instruction", "command", "result" or "model".
+        Any details only go in the file.
         """
-        if self.history:
-            self.history.write(self.mode, kind, text, **details)
+        self.record(kind, text, **details)
         with self._entries_lock:
             self._entries.append({
                 "id": self._next_id, "kind": kind, "mode": self.mode, "text": text,
+                "failed": details.get("failed", False),
             })
             self._next_id += 1
             del self._entries[:-LOG_LENGTH]
+
+    def record(self, kind, text, **details):
+        """Write to the file in logs/, but not to the page."""
+        if self.history:
+            self.history.write(self.mode, kind, text, **details)
 
     def entries_after(self, last_id):
         with self._entries_lock:
@@ -112,7 +144,8 @@ class Control:
     def let_go(self):
         """Stop and disconnect everything, and go back to the simulator."""
         self._released.append(self._held)
-        if self.doing in ("driving", "calibrating"):
+        self.cancel_plan()
+        if self.doing in ("driving", "calibrating", "your instruction"):
             try:
                 self.rover.stop()
             except Exception as error:
@@ -128,6 +161,7 @@ class Control:
             except Exception as error:
                 log.warning("Problem while letting go of the rover: %r", error)
         self.mode = "simulator"
+        self.approve_moves = False
 
     @staticmethod
     def _leave(rover):
@@ -146,6 +180,8 @@ class Control:
                 self.close_calibration()
                 self._leave(self.rover)
                 self.mode = mode
+                # Always start with approval on for the real rover.
+                self.approve_moves = mode == "real"
         self.act("changing mode", work)
 
     def connect(self):
@@ -157,6 +193,7 @@ class Control:
                 log.info("Asking macOS for Bluetooth. If Python quits here, "
                          "see Troubleshooting in README.md.")
             rover.connect()
+            self.pilots[self.mode].forget()
             if self.page != page:  # the page closed while we were connecting
                 rover.disconnect()
                 return
@@ -179,8 +216,9 @@ class Control:
     def stop(self):
         """STOP does not wait for its turn, so it works during anything else."""
         self._released.append(self._held)
+        had_plan = self.cancel_plan()
         self.rover.stop()
-        self.note("manual", "Stop")
+        self.note("manual", "Stop. The rest of the plan is cancelled." if had_plan else "Stop")
 
     # ---- driving ------------------------------------------------------------
 
@@ -221,6 +259,85 @@ class Control:
 
     def reset_path(self):
         self.act("resetting the path", self.rover.reset_path)
+
+    # ---- the language model -------------------------------------------------
+
+    def instruct(self, text):
+        """
+        Give the language model an instruction. This returns straight away. The
+        plan runs in the background, and the page follows it in the log.
+        """
+        text = text.strip() if isinstance(text, str) else ""
+        if not 0 < len(text) <= MAX_LETTERS:
+            raise MoveRefused(f"Type an instruction of up to {MAX_LETTERS} letters.")
+        if self.rover.status()["connection"] != "connected":
+            raise MoveRefused("Connect first.")
+        if self.calibration:
+            raise MoveRefused("Finish calibrating first.")
+        client = self.make_client()  # raises NoKey
+
+        if not self._turn.acquire(blocking=False):
+            raise Busy(f"Please wait: still busy with {self.doing or 'something else'}.")
+        self.doing = "your instruction"
+        plan = self._plan = threading.Event()
+        threading.Thread(target=self._follow, args=(text, client, plan), daemon=True).start()
+
+    def _follow(self, text, client, plan):
+        """Runs in the background until the model has finished or been stopped."""
+        try:
+            model = self.rovers["real"].settings["model"]
+            self.note("instruction", text, model=model, approve_moves=self.approve_moves)
+            self.pilots[self.mode].follow(
+                text, client, model, tell=self.note, cancelled=plan.is_set,
+                may_move=lambda command: self._may_move(command, plan),
+            )
+        except Cancelled:
+            pass  # whoever cancelled it has already said so
+        except Exception as error:
+            log.warning("The plan ended early: %r", error)
+            self.note("error", model_problem(error))
+            try:
+                self.rover.stop()
+            except Exception as stop_error:
+                log.error("Could not stop after a problem: %r", stop_error)
+        finally:
+            self._plan = None
+            self.doing = None
+            self._turn.release()
+
+    def cancel_plan(self):
+        """Stop the language model doing anything more. Returns True if it was."""
+        plan = self._plan
+        if plan is None:
+            return False
+        plan.set()
+        return True
+
+    def _may_move(self, command, plan):
+        """Ask you about a move, if approval is on. Waits for your answer."""
+        if not self.approve_moves:
+            return True
+        question = {"id": str(uuid.uuid4()), "command": command, "answer": None}
+        self.question = question
+        try:
+            while question["answer"] is None and not plan.is_set():
+                time.sleep(0.05)
+        finally:
+            self.question = None
+        allowed = question["answer"] is True
+        if not plan.is_set():
+            self.record("approval", f"{'Approved' if allowed else 'Said no to'} {command}")
+        return allowed
+
+    def answer(self, question_id, allowed):
+        """
+        Your answer to a move that is waiting. The id makes sure that a late
+        click can never approve a different move.
+        """
+        question = self.question
+        if question is None or question["id"] != question_id:
+            raise Busy("That move is no longer waiting.")
+        question["answer"] = allowed is True
 
     # ---- calibration --------------------------------------------------------
 
@@ -275,8 +392,15 @@ class Control:
             "log": self.entries_after(last_id),
             "calibrated": self.rovers["real"].settings["calibrated"],
             "calibration": self.calibration.status() if self.calibration else None,
+            "model": self.rovers["real"].settings["model"],
+            "approve_moves": self.approve_moves,
+            "question": self._question_status(),
             **self.rover.status(),
         }
+
+    def _question_status(self):
+        question = self.question
+        return {"id": question["id"], "command": question["command"]} if question else None
 
     # ---- the watchdog -------------------------------------------------------
 
@@ -293,6 +417,8 @@ class Control:
         if self.page and connection == "connected" and silent_for > PAGE_TIMEOUT:
             log.warning("The page has gone quiet, so the motors were told to stop.")
             self.last_heard = time.monotonic()  # check again in a few seconds
+            if self.cancel_plan():
+                self.note("error", "The page went quiet, so the plan was cancelled")
             self.rover.stop()
 
     def watch(self):
@@ -359,6 +485,8 @@ def make_app(control, port=PORT):
             return problem(str(error), 409)
         if isinstance(error, CalibrationError):
             return problem(str(error), 400)
+        if isinstance(error, NoKey):
+            return problem(str(error), 400, help={**KEY_HELP, "reason": str(error)})
         if isinstance(error, MoveRefused):
             control.note("error", str(error))
             return problem(str(error), 400)
@@ -441,6 +569,25 @@ def make_app(control, port=PORT):
         control.reset_path()
         return jsonify(ok=True)
 
+    @app.post("/api/instruct")
+    def instruct():
+        control.instruct((request.get_json(silent=True) or {}).get("text"))
+        return jsonify(ok=True)
+
+    @app.post("/api/answer")
+    def answer():
+        given = request.get_json(silent=True) or {}
+        control.answer(given.get("id"), given.get("allowed"))
+        return jsonify(ok=True)
+
+    @app.post("/api/approve-moves")
+    def approve_moves():
+        wanted = (request.get_json(silent=True) or {}).get("on")
+        if not isinstance(wanted, bool):
+            return problem("Approval must be on or off.", 400)
+        control.approve_moves = wanted
+        return jsonify(ok=True)
+
     @app.post("/api/calibration/<action>")
     def calibrate(action):
         result = control.calibrate(action, request.get_json(silent=True) or {})
@@ -468,7 +615,8 @@ def make_app(control, port=PORT):
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
-    logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide a line per request
+    for chatty in ("werkzeug", "httpx2"):  # hide a line for every request
+        logging.getLogger(chatty).setLevel(logging.WARNING)
 
     control = Control(real=Rover(config.load()), simulator=SimRover(), history=History())
     address = f"http://{HOST}:{PORT}"

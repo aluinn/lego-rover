@@ -45,11 +45,11 @@ class PretendRover:
         if self.fail_with:
             raise self.fail_with
 
-    def forward(self, cm):
+    def forward(self, cm, still_wanted=None):
         self.calls.append(f"forward({cm})")
         return MoveResult(f"forward({cm})", True, cm, f"Forward {cm} cm")
 
-    def turn(self, degrees):
+    def turn(self, degrees, still_wanted=None):
         self.calls.append(f"turn({degrees})")
         return MoveResult(f"turn({degrees})", True, degrees, f"Right {degrees}")
 
