@@ -94,6 +94,14 @@
         </figure>
       </section>
 
+      <section class="panel" aria-labelledby="graphs-title">
+        <div class="panel-head">
+          <span id="graphs-title">Graphs for your paper</span>
+          <a class="text-button is-accent" href="/results/rover-results.docx" download>Everything in Word</a>
+        </div>
+        <div class="graphs" id="graphs"></div>
+      </section>
+
       <section class="panel" aria-labelledby="table-title">
         <div class="panel-head table-head">
           <span id="table-title"></span>
@@ -108,15 +116,14 @@
       <section class="panel" aria-labelledby="method-title">
         <div class="panel-head">
           <span id="method-title">How to read this</span>
-          <a class="text-button is-accent" id="download" download>Raw CSV</a>
+          <a class="text-button is-accent" id="download" download>All tries (CSV)</a>
         </div>
         <ul class="panel-body method">
           <li id="method-set"></li>
           <li>Scores come from ordinary code that checks what the rover did, not what the model said it did.</li>
           <li>Our mini model plans every move at once, before anything happens, and picks its reply from a short
             list.</li>
-          <li>Our mini model always gives the same answer to the same words, so its repeated tries always
-            match. They do not make its score more certain.</li>
+          <li id="method-repeats"></li>
           <li>Ambiguous instructions pass if the rover stays still and the reply asks a question. Impossible
             ones pass if it stays still and the reply says it can't. That is a check for certain words,
             so read the replies too.</li>
