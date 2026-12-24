@@ -7,6 +7,8 @@ plan into calls to the same Rover methods that Claude uses, with the same limits
 Two differences from Claude. The mini model plans every move at once, before
 anything happens, so it cannot react to a move that is cut short. And it does not
 write its own replies: it picks one of the six below.
+
+To type to the model yourself, using a simulated rover:  python mini_pilot.py
 """
 
 import re
@@ -72,3 +74,28 @@ def follow(text, rover, model):
     except MoveRefused as error:
         return f"I can't do that. {error}", calls
     return "Done.", calls
+
+
+def chat():
+    """Type an instruction, and see the model's plan and what a simulated rover does with it."""
+    from evaluate import WatchedRover  # a very fast simulator that remembers its moves
+    from scoring import add_up, as_text
+    try:
+        model, about = load()
+    except NoMiniModel as error:
+        raise SystemExit(str(error))
+    print(f"{about['name']}: {about['parameters']:,} adjustable numbers. Press Enter on its own to finish.")
+    while text := input("\nYou: ").strip():
+        rover = WatchedRover()
+        rover.connect()
+        print(f"Model wrote: {model.write(text)}")
+        reply, _ = follow(text, rover, model)
+        print(f"Rover did:   {as_text(add_up(rover.did)) or 'nothing'}")
+        print(f"Reply:       {reply}")
+
+
+if __name__ == "__main__":
+    try:
+        chat()
+    except (KeyboardInterrupt, EOFError):
+        print()
