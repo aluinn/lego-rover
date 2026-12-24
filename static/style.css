@@ -134,7 +134,8 @@ main {
   font: 400 12px/16px var(--mono);
   letter-spacing: 0.2em; text-transform: uppercase;
 }
-.eyebrow a { margin-left: 16px; color: var(--muted); text-decoration: none; transition: color 0.15s; }
+.eyebrow a, .eyebrow button { margin-left: 16px; }
+.eyebrow a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
 .eyebrow a:hover { color: var(--paper); }
 h1 {
   font: 400 36px/1 var(--serif);  /* small enough to share a row with the buttons */
@@ -236,6 +237,31 @@ h1 {
 .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-bottom: 16px; }
 .settings dt { color: var(--muted); font-size: 12px; line-height: 16px; }
 .settings dd { font: 400 14px/20px var(--mono); color: var(--accent); }
+
+/* ---- scoring by hand ------------------------------------------------------ */
+
+#measuring [hidden] { display: none; }
+#measuring .button { margin-top: 0; }
+#measuring label { color: var(--paper); }
+#measuring [data-step] > label { display: block; margin-bottom: 10px; }
+#measuring .calibration-message { color: var(--accent); }
+#measuring .calibration-message:not(:empty) { margin-bottom: 12px; }
+#measuring .buttons:not(:empty) + form,
+#measuring form .buttons:not(:empty) { margin-top: 16px; }
+#measuring [data-step="measure"] { margin-bottom: 16px; }
+#measuring .question { flex: none; min-width: 180px; }
+#measuring .question span { margin: 0; }
+#measuring-reason { flex: 1; min-width: 180px; font-family: var(--sans); }
+.measuring-reply { margin-top: 8px; }
+.measure select {
+  height: 36px; margin-right: 8px; padding: 0 8px;
+  background: var(--ink); color: var(--paper); border: 1px solid var(--line);
+  font: 400 13px var(--mono);
+}
+.moves { width: 100%; max-width: 420px; margin-bottom: 16px; border-collapse: collapse; }
+.moves th, .moves td { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.moves th { color: var(--muted); font: 400 11px/16px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+.moves td { font: 400 13px/18px var(--mono); color: var(--accent); }
 
 /* ---- map, instruction and log --------------------------------------------- */
 
