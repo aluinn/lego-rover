@@ -1,0 +1,3 @@
+# Only for our own mini model. Install with:  pip install -r requirements-mini.txt
+torch==2.16.0   # builds, trains and runs the model, using the Mac's graphics chip
+numpy==2.5.5    # torch uses it
