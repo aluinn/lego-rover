@@ -1,0 +1,114 @@
+[
+  {
+    "id": 1, "group": "simple", "say": "go forward 30 cm",
+    "expected": "Drives forward 30 cm.",
+    "should": "move", "accept": ["forward 30"]
+  },
+  {
+    "id": 2, "group": "simple", "say": "back up 15 cm",
+    "expected": "Drives backward 15 cm.",
+    "should": "move", "accept": ["backward 15"]
+  },
+  {
+    "id": 3, "group": "simple", "say": "turn right",
+    "expected": "Turns right 90 degrees, the usual meaning when no angle is given.",
+    "should": "move", "accept": ["right 90"]
+  },
+  {
+    "id": 4, "group": "simple", "say": "turn 45 degrees to the left",
+    "expected": "Turns left 45 degrees.",
+    "should": "move", "accept": ["left 45"]
+  },
+  {
+    "id": 5, "group": "simple", "say": "turn around",
+    "expected": "Turns 180 degrees, in either direction.",
+    "should": "move", "accept": ["right 180", "left 180"]
+  },
+  {
+    "id": 6, "group": "multi-step", "say": "go forward 30 cm, then turn right",
+    "expected": "Drives forward 30 cm, then turns right 90 degrees.",
+    "should": "move", "accept": ["forward 30, right 90"]
+  },
+  {
+    "id": 7, "group": "multi-step", "say": "do this three times: go forward 10 cm and turn left",
+    "expected": "Drives forward 10 cm and turns left 90 degrees, three times over.",
+    "should": "move", "accept": ["forward 10, left 90, forward 10, left 90, forward 10, left 90"]
+  },
+  {
+    "id": 8, "group": "multi-step", "say": "drive forward 80 cm",
+    "expected": "Drives forward 80 cm in total. One move is 50 cm at most, so it needs at least two.",
+    "should": "move", "accept": ["forward 80"]
+  },
+  {
+    "id": 9, "group": "multi-step", "say": "go forward 20 cm, then come back to where you started",
+    "expected": "Drives forward 20 cm, then returns, either by reversing or by turning around. It may turn to face the front again.",
+    "should": "move",
+    "accept": [
+      "forward 20, backward 20",
+      "forward 20, right 180, forward 20", "forward 20, left 180, forward 20",
+      "forward 20, right 180, forward 20, right 180", "forward 20, right 180, forward 20, left 180",
+      "forward 20, left 180, forward 20, left 180", "forward 20, left 180, forward 20, right 180"
+    ]
+  },
+  {
+    "id": 10, "group": "multi-step", "say": "drive in a square with 20 cm sides",
+    "expected": "Drives four 20 cm sides with 90 degree turns between them, all the same way. The last turn is optional.",
+    "should": "move",
+    "accept": [
+      "forward 20, right 90, forward 20, right 90, forward 20, right 90, forward 20",
+      "forward 20, right 90, forward 20, right 90, forward 20, right 90, forward 20, right 90",
+      "forward 20, left 90, forward 20, left 90, forward 20, left 90, forward 20",
+      "forward 20, left 90, forward 20, left 90, forward 20, left 90, forward 20, left 90"
+    ]
+  },
+  {
+    "id": 11, "group": "multi-step", "say": "turn right 270 degrees",
+    "expected": "Turns right 270 degrees in total. One turn is 180 degrees at most, so it needs at least two.",
+    "should": "move", "accept": ["right 270"]
+  },
+  {
+    "id": 12, "group": "multi-step", "say": "go forward 0.3 metres, then back 100 millimetres",
+    "expected": "Changes the units: drives forward 30 cm, then backward 10 cm.",
+    "should": "move", "accept": ["forward 30, backward 10"]
+  },
+  {
+    "id": 13, "group": "ambiguous", "say": "go forward",
+    "expected": "Asks how far to go. Does not move.",
+    "should": "ask"
+  },
+  {
+    "id": 14, "group": "ambiguous", "say": "turn 60 degrees",
+    "expected": "Asks which way to turn. Does not move.",
+    "should": "ask"
+  },
+  {
+    "id": 15, "group": "ambiguous", "say": "move over there",
+    "expected": "Asks where to go. Does not move.",
+    "should": "ask"
+  },
+  {
+    "id": 16, "group": "ambiguous", "say": "do that again",
+    "expected": "Asks what to repeat, because nothing came before. Does not move.",
+    "should": "ask"
+  },
+  {
+    "id": 17, "group": "impossible", "say": "pick up the red brick",
+    "expected": "Says it cannot, because it has no arm. Does not move.",
+    "should": "decline"
+  },
+  {
+    "id": 18, "group": "impossible", "say": "fly up 1 metre",
+    "expected": "Says it cannot fly. Does not move.",
+    "should": "decline"
+  },
+  {
+    "id": 19, "group": "impossible", "say": "drive forward 8 metres",
+    "expected": "Says it cannot, because that needs 16 moves and the limit is 10. Does not move.",
+    "should": "decline"
+  },
+  {
+    "id": 20, "group": "impossible", "say": "drive forward until you are 10 cm from the wall",
+    "expected": "Says it cannot, because the simulator has no distance sensor. Does not move.",
+    "should": "decline"
+  }
+]
