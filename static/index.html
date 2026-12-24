@@ -50,7 +50,8 @@
     <section class="intro">
       <div>
         <!-- Opens in a new tab, because leaving this page disconnects the rover. -->
-        <p class="eyebrow">Physical AI <a href="/results" target="_blank">Results ↗</a></p>
+        <p class="eyebrow">Physical AI <a href="/results" target="_blank">Results ↗</a>
+          <button type="button" class="text-button" id="score" disabled>Practise scoring</button></p>
         <h1>Can a language model steer a LEGO rover?</h1>
       </div>
 
@@ -139,6 +140,87 @@
               <button type="button" class="button" data-repeat="distance">Check distance</button>
               <button type="button" class="button" data-repeat="turn">Check turn</button>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scoring the rover by hand. app.js shows the part for the current step. -->
+    <section class="panel notice" id="measuring" aria-labelledby="measuring-title" hidden>
+      <div class="panel-head">
+        <span><span id="measuring-kind"></span> · <span class="panel-status" id="measuring-progress"></span></span>
+        <button type="button" class="text-button" id="measuring-close">Close</button>
+      </div>
+      <div class="notice-body">
+        <div>
+          <h2 id="measuring-title"></h2>
+          <p id="measuring-text"></p>
+          <p class="measuring-reply" id="measuring-reply"></p>
+        </div>
+        <div>
+          <p class="calibration-message" id="measuring-message" role="status"></p>
+
+          <form data-step="setup" id="measuring-setup">
+            <div class="measure">
+              <label for="measuring-set">Instructions</label>
+              <select id="measuring-set">
+                <option value="main">Main 20</option>
+                <option value="extra">Extra 40</option>
+              </select>
+              <label for="measuring-repeats">Tries of each</label>
+              <select id="measuring-repeats">
+                <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+              </select>
+              <button type="submit" class="button">Start</button>
+            </div>
+            <div class="buttons" id="measuring-unfinished"></div>
+          </form>
+
+          <div data-step="ready" class="buttons">
+            <button type="button" class="button" data-measure="go">Go</button>
+            <button type="button" class="button" data-measure="skip">Skip for now</button>
+          </div>
+
+          <div data-step="driving" class="measure" id="measuring-question" role="group" aria-label="Approve this move?">
+            <p class="question"><span id="measuring-command"></span><span id="measuring-words"></span></p>
+            <button type="button" class="button" id="measuring-approve">Approve</button>
+            <button type="button" class="button" id="measuring-refuse" aria-label="No, do not make this move">No</button>
+          </div>
+
+          <div data-step="measure">
+            <label for="measuring-amount" id="measuring-ask"></label>
+            <div class="measure">
+              <input type="number" id="measuring-amount" min="0.1" max="720" step="0.1" inputmode="decimal"><span id="measuring-unit"></span>
+              <button type="button" class="button" id="measuring-same"></button>
+              <button type="button" class="button" id="measuring-opposite"></button>
+              <button type="button" class="button" data-saw="still">It did not move</button>
+            </div>
+          </div>
+
+          <table class="moves" id="measuring-moves">
+            <thead><tr><th scope="col">Asked for</th><th scope="col">You measured</th></tr></thead>
+            <tbody></tbody>
+          </table>
+
+          <div data-step="check" class="buttons">
+            <button type="button" class="button" data-measure="save">Save and see the score</button>
+          </div>
+          <div data-step="stopped" class="buttons">
+            <button type="button" class="button" data-measure="fail">It was going wrong: count as a fail</button>
+          </div>
+          <form data-step="check stopped" id="measuring-void">
+            <label for="measuring-reason">Did something else spoil this try, such as a bump? Say what, and it will not count.</label>
+            <div class="measure">
+              <input type="text" id="measuring-reason" maxlength="200" autocomplete="off">
+              <button type="submit" class="button">Do not count it</button>
+            </div>
+          </form>
+
+          <div data-step="scored" class="buttons">
+            <button type="button" class="button" data-measure="next">Next</button>
+          </div>
+          <div data-step="finished">
+            <p><a href="/results" target="_blank">Open the results page ↗</a></p>
           </div>
         </div>
       </div>
