@@ -14,6 +14,8 @@ let latest = null;          // the newest status report
 let shownNotice = null;     // what the notice panel is showing, if anything
 let takenOver = false;      // true if the rover page was opened somewhere else
 let held = null;            // the drive button or arrow key being held, if any
+let lastCommand = null;     // the log entry for the model's newest command
+let answered = null;        // the id of the last move you approved or refused
 
 /* ---- talking to the server ---------------------------------------------- */
 
@@ -85,6 +87,44 @@ $("mode-switch").addEventListener("click", (event) => {
   press("/api/mode", { mode });
 });
 $("reset-path").addEventListener("click", () => press("/api/reset-path"));
+
+/* ---- the language model ----------------------------------------------------- */
+
+async function sendInstruction() {
+  const box = $("instruction");
+  if ($("send").disabled || !box.value.trim()) return;
+  box.blur();                                 // so the space bar is STOP again
+  setDoing("your instruction");
+  const answer = await press("/api/instruct", { text: box.value });
+  if (!answer?.ok) return;                    // keep the words, to try again
+  box.value = "";
+  hideNotice();
+}
+$("send").addEventListener("click", sendInstruction);
+$("instruction").addEventListener("input", () => showInstruction(latest));
+$("instruction").addEventListener("keydown", (event) => {
+  // Enter sends. Shift+Enter makes a new line. isComposing is for typing accents.
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  sendInstruction();
+});
+
+function answerQuestion(allowed) {
+  if (!latest?.question) return;
+  answered = latest.question.id;
+  showInstruction(latest);
+  press("/api/answer", { id: answered, allowed });
+}
+$("approve").addEventListener("click", () => answerQuestion(true));
+$("refuse").addEventListener("click", () => answerQuestion(false));
+
+$("approve-moves").addEventListener("change", (event) => {
+  press("/api/approve-moves", { on: event.target.checked });
+});
+// The space bar is STOP, so Enter ticks and unticks this box instead.
+$("approve-moves").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.repeat) event.target.click();
+});
 
 async function stop() {
   letGo();
@@ -310,8 +350,38 @@ function showConnection({ mode, connection, doing, calibration, calibrated }) {
   $("manual-status").hidden = canCalibrate;
   $("manual-status").textContent = connected ? "Space = STOP" : "Connect first";
 
+  showInstruction(latest);
   $("map-title").textContent = mode === "real" ? "Estimated path" : "Map · from above";
   $("log-status").textContent = MODE_NAMES[mode];
+}
+
+function showInstruction(status) {
+  if (!status) return;
+  const { connection, doing, calibration, question, moving, model, approve_moves } = status;
+  const connected = connection === "connected";
+  const following = doing === "your instruction";
+  const waiting = following && Boolean(question);
+  const ready = connected && !doing && !calibration;
+
+  // The box is off while the rover follows a plan, so the space bar means STOP.
+  $("instruction").disabled = !ready;
+  $("send").disabled = !ready || !$("instruction").value.trim();
+  $("approve-moves").checked = approve_moves;
+
+  $("send-row").hidden = waiting;
+  $("question-row").hidden = !waiting;
+  if (waiting) {
+    $("question-command").textContent = question.command;
+    $("question-words").textContent = question.words;
+    for (const id of ["approve", "refuse"]) $(id).disabled = question.id === answered;
+  }
+
+  const text = !connected ? "Connect first"
+    : waiting ? "Waiting for you"
+    : following ? (moving ? "Driving" : "Thinking")
+    : calibration ? "Calibrating" : model;
+  if ($("instruction-status").textContent !== text) $("instruction-status").textContent = text;
+  $("instruction-status").classList.toggle("is-muted", !connected);
 }
 
 function setValue(id, text, isEmpty) {
@@ -383,17 +453,22 @@ function showLog({ log }) {
   const box = $("log");
 
   for (const entry of log) {
-    const item = document.createElement("div");
-    item.className = entry.kind === "error" ? "entry is-error" : "entry";
-    const label = document.createElement("p");
-    label.textContent = entry.kind === "error"
-      ? "error"
-      : `manual → ${entry.mode === "real" ? "rover" : "simulator"}`;
+    lastEntry = entry.id;
     const text = document.createElement("p");
     text.textContent = entry.text;
+    if (entry.kind === "result" && lastCommand) { // goes under its own command
+      text.className = entry.failed ? "result is-failed" : "result";
+      lastCommand.append(text);
+      continue;
+    }
+    const rover = entry.mode === "real" ? "rover" : "simulator";
+    const label = document.createElement("p");
+    label.textContent = { manual: `manual → ${rover}`, command: `model → ${rover}` }[entry.kind] ?? entry.kind;
+    const item = document.createElement("div");
+    item.className = `entry is-${entry.kind}`;
     item.append(label, text);
     box.append(item);
-    lastEntry = entry.id;
+    if (entry.kind === "command") lastCommand = item;
   }
   scrollLog();
 }
@@ -426,7 +501,7 @@ function hideNotice() {
 function showHelp(help) {
   if (shownNotice === "moving") return; // that warning matters more
   shownNotice = null;
-  showNotice("help", { ...help, error: true, kind: "Connection problem" });
+  showNotice("help", { error: true, kind: "Connection problem", ...help });
 }
 
 function showStopFailed(reason) {
