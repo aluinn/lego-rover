@@ -281,7 +281,7 @@ class Measuring:
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 is_new = not self.path.exists()
-                with open(self.path, "a", newline="", encoding="utf-8") as file:
+                with open(self.path, "a", newline="", encoding="utf-8-sig") as file:  # "sig" helps Excel
                     table = csv.DictWriter(file, COLUMNS)
                     if is_new:
                         table.writeheader()
