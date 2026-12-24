@@ -111,8 +111,17 @@ class Control:
 
     def let_go(self):
         """Stop and disconnect everything, and go back to the simulator."""
-        self.close_calibration()
         self._released.append(self._held)
+        if self.doing in ("driving", "calibrating"):
+            try:
+                self.rover.stop()
+            except Exception as error:
+                log.warning("Problem while stopping the rover: %r", error)
+            # The move now ends by itself. Give it a moment to write down how far
+            # it got, while we still know which rover it was.
+            if self._turn.acquire(timeout=1):
+                self._turn.release()
+        self.close_calibration()
         for rover in self.rovers.values():
             try:
                 self._leave(rover)
