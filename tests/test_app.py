@@ -7,10 +7,12 @@ import pytest
 
 import app as app_module
 import config
+import evaluate
 from app import Control, make_app
 from conftest import wait_until
 from hub_link import HubNotFound
 from safety import MoveRefused, MoveResult
+from scoring import load_instructions
 from sim import SimRover
 
 
@@ -385,3 +387,44 @@ def test_a_real_move_cut_short_by_leaving_is_logged_as_real(rover, path):
     thread.join(timeout=1)
     assert written[-1] == ("real", "Forward 7 cm")
     assert control.mode == "simulator"
+
+
+# ---- the results page ---------------------------------------------------------------
+
+@pytest.fixture
+def results_page(control, tmp_path):
+    folder = tmp_path / "results"
+    evaluate.evaluate(
+        load_instructions(), ["baseline"], 1, folder / "simulator", say=lambda text: None,
+    )
+    return Page(make_app(control, results_folder=folder)), folder
+
+
+def test_the_results_page_shows_saved_results(results_page):
+    page, folder = results_page
+    assert b"How well does it follow instructions?" in page.get("/results").data
+    answer = page.get("/api/results").json["results"]
+    (run,) = answer["simulator"]["runs"]
+    assert run["totals"]["baseline"]["scored"] == 20 and answer["real"]["runs"] == []
+    assert list(run["groups"]) == ["simple", "multi-step", "ambiguous", "impossible"]
+    raw = page.get(f"/results/simulator/{run['file']}")
+    assert raw.data == (folder / "simulator" / run["file"]).read_bytes()
+
+
+def test_looking_at_results_does_not_take_over_the_rover(results_page, control):
+    page, _ = results_page
+    page.post("/api/hello")
+    in_charge = control.page
+    page.get("/results")
+    page.get("/api/results")
+    assert control.page == in_charge is not None
+
+
+@pytest.mark.parametrize("path", [
+    "/results/simulator/..%2F..%2Fsecret.csv", "/results/other/a.csv", "/results/real/missing.csv",
+    "/results/simulator/config.json",
+])
+def test_only_result_files_can_be_downloaded(results_page, path):
+    page, folder = results_page
+    (folder.parent / "secret.csv").write_text("secret")
+    assert page.get(path).status_code == 404

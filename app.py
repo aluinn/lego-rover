@@ -15,11 +15,12 @@ import uuid
 import webbrowser
 from collections import deque
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 import config
+import results
 from calibration import Calibration, CalibrationError
 from help_text import KEY_HELP, connection_help, model_problem
 from history import History
@@ -419,9 +420,10 @@ class Control:
                 log.warning("Watchdog problem: %r", error)
 
 
-def make_app(control, port=PORT):
+def make_app(control, port=PORT, results_folder=results.FOLDER):
     """Build the web server. The tests call this with a pretend rover."""
     app = Flask(__name__)
+    app.json.sort_keys = False  # keep simple, multi-step, ambiguous, impossible in that order
     our_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     our_origins = {f"http://{host}" for host in our_hosts}
 
@@ -441,8 +443,8 @@ def make_app(control, port=PORT):
             page = request.headers.get("X-Rover-Page")
             if not page:
                 return problem("Requests from other websites are refused.", 403)
-            # Any of our pages may press STOP. Only the newest may do more.
-            if request.path not in ("/api/hello", "/api/bye", "/api/stop"):
+            # Any of our pages may press STOP or read results. Only the newest may do more.
+            if request.path not in ("/api/hello", "/api/bye", "/api/stop", "/api/results"):
                 if control.page is None:
                     # We restarted while the page stayed open.
                     return problem("Please say hello first.", 409, say_hello=True)
@@ -488,6 +490,19 @@ def make_app(control, port=PORT):
     @app.get("/")
     def page():
         return app.send_static_file("index.html")
+
+    @app.get("/results")
+    def results_page():
+        return app.send_static_file("results.html")
+
+    @app.get("/api/results")
+    def all_results():
+        return jsonify(ok=True, results=results.all_runs(results_folder))
+
+    @app.get("/results/<any(simulator, real):mode>/<name>.csv")
+    def raw_results(mode, name):
+        # send_from_directory never leaves the folder it is given.
+        return send_from_directory(results_folder / mode, f"{name}.csv", as_attachment=True)
 
     @app.post("/api/hello")
     def hello():
