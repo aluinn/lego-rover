@@ -15,6 +15,7 @@ There is also a simulator, so you can try it without the rover.
 | 3 | Following typed instructions | Yes | ☐ | ☐ |
 | 4 | The experiment and its results | Yes | ☐ | Simulator only |
 | 5 | Our own mini model, trained from scratch | Yes | ☐ | ☐ |
+| 6 | Scoring the real rover by hand, graphs and the Word file | Yes | ☐ | ☐ |
 
 A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub, so they cannot show that real hardware works.
@@ -104,7 +105,7 @@ To see the results, run `python app.py` and press **Results** on the page. Open 
 read exactly what was asked, what the rover did and what the model said.
 
 **How it is scored.** `scoring.py` is ordinary code. It checks what the rover really did, within
-1 cm and 1°, whatever the model claims.
+1 cm and 1° in the simulator, whatever the model claims.
 
 | Type | Main | Extra | It passes if |
 | --- | --- | --- | --- |
@@ -147,8 +148,67 @@ five it failed:
 
 Nothing has been measured on the real rover.
 
-Raw results are in `results/simulator/`, one CSV file for each run. Real-rover results would go in
-`results/real/`. The page never mixes the two, and refuses a file that is in the wrong folder.
+Raw results are in `results/simulator/`, one CSV file for each run. Real-rover results go in
+`results/real/`. The page never adds the two together, and refuses a file that is in the wrong folder.
+
+### Score the real rover
+
+The rover cannot measure where it went, so you do. The page takes you through it, one move at a time.
+
+**Practise first, without the rover.** Stay in the simulator, press **Connect**, then **Practise scoring**
+at the top. The steps are the same, and nothing is saved.
+
+You need clear floor, tape, a tape measure and something to measure angles with, such as a protractor.
+Calibrate first. Mark a start spot with tape, and an arrow for the way the rover should face.
+
+1. Choose **Real rover**, press **Connect**, then press **Score the rover**.
+2. Choose the main 20 or the extra 40, and how many tries of each. Press **Start**.
+3. Put the rover on its start mark and press **Go**. The model plans, and nothing moves until you press **Approve**.
+4. After each move, the rover waits. Measure from where it was *just before that move*, type the number,
+   and press the way it went.
+5. Check the list, then press **Save and see the score**. The score stays hidden until then, so it cannot
+   change what you measure.
+
+You can stop at any time. Every saved try is kept, and **Carry on** picks the run up another day.
+
+**If something spoils a try,** such as a bump, say what happened and press **Do not count it**. It is still
+saved, marked `void` with your reason, and that instruction comes round again. Do this only for things that
+are not the rover's fault, and say in your paper how many there were.
+
+**When a try passes.** The plan must be right, and the drive must be close enough:
+
+| Move | It must be within |
+| --- | --- |
+| Drive | 2 cm or 10% of the distance, whichever is larger |
+| Turn | 5° or 10% of the angle, whichever is larger |
+
+Moves in the same direction are added up first. The `plan_right` column says whether the model's plan was
+right, however well the rover drove it. So you can tell a misunderstanding from a bad drive.
+
+### Graphs and data for a paper
+
+Press **Results** on the page. Choose **Simulator** or **Real rover**, then a run.
+
+| Link | What you get |
+| --- | --- |
+| Everything in Word | A Word file with the newest graphs, tables and captions, ready to copy |
+| Graph (PNG) | One graph, 16 cm wide and sharp enough to print. In Word: Insert, Pictures |
+| Numbers (CSV) | The numbers behind that graph. Opens in Excel |
+| All tries (CSV) | Every try in the run, exactly as it was saved |
+
+| Graph | What it shows | Simulator | Real rover |
+| --- | --- | --- | --- |
+| Score by type of instruction | Which kinds of instruction it copes with | Yes | Yes |
+| Score in every run | How the scores compare from run to run | Yes | Yes |
+| How the mini model learned | Its exam mark rising during training | Yes | Yes |
+| Simulator and real rover | The same instructions in both places, side by side | | Yes |
+| Asked and measured distance | How far each drive really went | | Yes |
+| Asked and measured angle | How far each turn really went | | Yes |
+
+The captions in the Word file number themselves. After you paste them into your paper, select everything
+(Cmd+A) and press F9 (or fn+F9) to correct the numbers.
+
+A graph only appears once there is something real to draw. Nothing is filled in or estimated.
 
 ### The mini model
 
@@ -169,9 +229,10 @@ python mini_data.py
 python mini_train.py
 ```
 
-Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces `mini_model.pt`.
+Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces `mini_model.pt` and
+`mini_model.csv`.
 At the end it got 98% of its exam right. The exam uses new sentences made in the same way as the lessons,
-so it is easier than the experiment.
+so it does not show how well the model copes with other people's wording. The mark at each step is in `mini_model.csv`.
 
 **Keep the test fair.** If you change the training because of a mistake in the experiment, that test set is
 no longer unseen. Write new instructions before you score it again.
@@ -271,7 +332,11 @@ python -m pytest
 | `mini_train.py` | Trains it |
 | `mini_closeness.py` | Checks how close the tests are to the training sentences |
 | `mini_model.pt` | The trained model |
-| `results.py` | Reads the saved results and counts them for the page |
+| `mini_model.csv` | How its exam mark rose during training |
+| `measure.py` | Scoring the real rover: asks what you measured, then scores and saves each try |
+| `results.py` | Reads the saved results and counts them |
+| `graphs.py` | Draws the graphs, and writes their captions and numbers |
+| `report.py` | Puts the newest graphs and tables into a Word file |
 | `results/` | The raw results |
 | `calibration.py` | Works out your rover's settings from the test drives |
 | `config.py` | Reads and saves `config.json` |
