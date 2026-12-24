@@ -12,13 +12,13 @@ There is also a simulator, so you can try it without the rover.
 | --- | --- | --- | --- | --- |
 | 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
 | 2 | Driving, live distance, the map, calibration | Yes | ☐ | ☐ |
-| 3 | The language model | Yes | ☐ | ☐ |
+| 3 | Following typed instructions | Yes | ☐ | ☐ |
 | 4 | The experiment and its results | Yes | ☐ | Simulator only |
-| 5 | Our own mini model, trained from scratch | Yes | ☐ | Simulator only |
+| 5 | Our own mini model, trained from scratch | Yes | ☐ | ☐ |
 
 A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub and a pretend Claude API, so they cannot show that real
-hardware works, or how well the real model drives.
+hardware works, or how well Claude drives.
 
 ## Set it up (once)
 
@@ -31,18 +31,18 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Add the mini model (optional)
+### Add the mini model (recommended)
 
-Our own tiny language model runs on this Mac, free and offline. It needs PyTorch, which takes about
-700 MB of disk space:
+Our own tiny language model follows your typed instructions, free and offline. It is the one the page
+uses unless you choose Claude. It needs PyTorch, which takes about 700 MB of disk space:
 
 ```bash
 pip install -r requirements-mini.txt
 ```
 
-### Add your API key (for Claude only)
+### Add your API key (optional, for Claude only)
 
-Only the instruction box and `evaluate.py --claude` need a key. Everything else works without one.
+You only need a key if you choose **Claude** on the page or run `evaluate.py --claude`.
 
 1. Make a key at [platform.claude.com](https://platform.claude.com), under API keys. Each
    instruction costs a little money, charged to that account.
@@ -85,16 +85,27 @@ On the real rover, one press goes *about* that far until you calibrate.
 
 Press **Connect**, type something like `go forward 30 cm, then turn right`, and press Enter.
 
-The model never touches the motors. It can only ask for `forward`, `backward`, `turn`, `stop`,
-`read_distance` or `status`, one at a time, and Python tells it what really happened before it asks
-for the next. The command log shows every step.
+Next to **Send**, choose which model follows it:
+
+| | Mini | Claude |
+| --- | --- | --- |
+| Needs | PyTorch | An API key. Each instruction costs a little |
+| What you type | Stays on this Mac | Goes to Anthropic, with the rover's readings and results |
+| How it plans | Every move at once, before anything happens | One move at a time, after seeing what happened |
+| If you say No, or a move is cut short | Drops the rest of its plan | Is told, and can ask what you want |
+| If it asks a question | Type the whole instruction again. It remembers nothing | Type just the answer |
+| Reads the distance sensor | No | Yes, if one is attached |
+
+Neither model touches the motors. They can only ask for moves such as `forward(30)`, and Python checks
+each one and makes it. The command log shows every step. With Mini, "plan" is exactly what the model
+wrote: `f30 r90` means forward 30 cm, then right 90 degrees.
 
 - **Approve each move** asks you before anything moves. It is on for the real rover and off for the
-  simulator each time you switch. "No" tells the model you refused, so it can ask what you want.
-- **STOP** also cancels the rest of the plan, even while the model is thinking.
-- If the model asks a question, type your answer and send it. It remembers the conversation until
-  you press STOP, reset the path, reconnect or something goes wrong.
-- What you type is sent to Anthropic, along with the rover's readings and results.
+  simulator each time you switch.
+- **STOP** also cancels the rest of the plan, even while the model is thinking or loading.
+- Claude remembers the conversation until you press STOP, reset the path, reconnect, change model or
+  something goes wrong.
+- The rover's own check for things in its way still works with either model, if the sensor is attached.
 
 To use another Claude model, put its name in `config.json`, then restart. If you have not
 calibrated yet, make the file yourself with just this in it:
@@ -186,9 +197,10 @@ Raw results are in `results/simulator/`, one CSV file for each run. Real-rover r
 
 It is a small transformer, the same kind of machine as a large language model, with 830,513 adjustable
 numbers. It reads an instruction one letter at a time, then writes a plan in a tiny code: `f30 r90` means
-forward 30 cm, then right 90 degrees. Python turns the plan into moves, with the same limits as everything else.
+forward 30 cm, then right 90 degrees. Python turns the plan into moves, with the same approvals, limits and
+STOP as Claude's.
 
-To type to it yourself, with a simulated rover:
+It is ready in the instruction box on the page. You can also type to it in the terminal, with a simulated rover:
 
 ```bash
 python mini_pilot.py
@@ -204,8 +216,6 @@ python mini_train.py
 Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces `mini_model.pt`.
 At the end it got 98% of its exam right. The exam uses new sentences made in the same way as the lessons,
 so it is easier than the experiment.
-
-For now it only drives in `evaluate.py` and `mini_pilot.py`. The instruction box on the page still uses Claude.
 
 **Keep the test fair.** If you change the training because of a mistake in the experiment, that test set is
 no longer unseen. Write new instructions before you score it again.
@@ -303,7 +313,7 @@ python -m pytest
 | `mini_data.py` | Makes the sentences the mini model learns from |
 | `mini_model.py` | The mini model itself |
 | `mini_train.py` | Trains it |
-| `mini_pilot.py` | Lets it drive, within the same limits |
+| `mini_pilot.py` | Lets it drive, through the same checks as Claude |
 | `mini_closeness.py` | Checks how close the tests are to the training sentences |
 | `mini_model.pt` | The trained model |
 | `results.py` | Reads the saved results and counts them for the page |
