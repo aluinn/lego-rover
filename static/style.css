@@ -285,9 +285,6 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 }
 .check input:checked { border-color: var(--accent); background-color: var(--accent); }
 .check:has(input:checked) { color: var(--paper); }
-#send-row { gap: 10px; }
-#send-row .check { margin-right: auto; }
-#driver-switch button { padding: 0 8px; }
 #question-row { gap: 8px; }
 .question { flex: 1; min-width: 0; font: 400 12px/16px var(--mono); }
 .question span { display: block; }
@@ -369,8 +366,6 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
   h1 { font-size: 34px; }
   .connect-bar, .switch { width: 100%; }
   .switch button { flex: 1; justify-content: center; height: 42px; }
-  #send-row { flex-wrap: wrap; }
-  #driver-switch { order: 1; }  /* goes under the tick box and Send */
   .buttons { width: 100%; }
   .buttons .button { flex: 1; height: 44px; padding: 0 8px; }
   .notice-body { grid-template-columns: minmax(0, 1fr); }
