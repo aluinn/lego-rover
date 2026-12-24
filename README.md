@@ -11,7 +11,7 @@ There is also a simulator, so you can try it without the rover.
 | Phase | What it adds | Built | Simulator tested | Real rover tested |
 | --- | --- | --- | --- | --- |
 | 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
-| 2 | Driving, live distance, the map, calibration | Yes | ☐ | ☐ |
+| 2 | Driving, live distance, the map, calibration | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
 | 3 | The language model | Not yet | ☐ | ☐ |
 | 4 | The experiment and its results | Not yet | ☐ | ☐ |
 
