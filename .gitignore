@@ -14,3 +14,6 @@ logs/
 
 # macOS
 .DS_Store
+
+# Settings for the editor used to build this
+.claude/
