@@ -275,11 +275,19 @@ textarea {
 textarea::placeholder { color: var(--muted); opacity: 1; }
 textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .instruction-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.check { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.instruction-row[hidden] { display: none; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
 .check input {
-  appearance: none; width: 14px; height: 14px; margin: 0;
-  border: 1px solid var(--muted); background: transparent;
+  appearance: none; width: 14px; height: 14px; margin: 0; padding: 2px; cursor: inherit;
+  border: 1px solid var(--muted); background: transparent content-box;
 }
+.check input:checked { border-color: var(--accent); background-color: var(--accent); }
+.check:has(input:checked) { color: var(--paper); }
+#question-row { gap: 8px; }
+.question { flex: 1; min-width: 0; font: 400 12px/16px var(--mono); }
+.question span { display: block; }
+.question span:first-child { color: var(--accent); }
+.question span:last-child { color: var(--muted); font: 400 12px/16px var(--sans); }
 
 .log-panel { flex: 1; min-height: 0; }
 .log {
@@ -293,11 +301,13 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .entry + .entry { margin-top: 12px; }
 .entry p { overflow-wrap: anywhere; }
 .entry p:first-child { color: var(--muted); }
-.entry p + p { margin-top: 4px; }
-.entry.is-model { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-.entry.is-model p + p { color: var(--accent); }
+.entry p + p { margin-top: 4px; white-space: pre-wrap; }
+.entry.is-instruction { border-color: var(--muted); }
+.entry.is-model, .entry.is-command { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.entry.is-command p:nth-child(2) { color: var(--accent); }
+.entry .result { color: var(--muted); }
 .entry.is-error { border-color: var(--red); }
-.entry.is-error p + p { color: var(--red); }
+.entry.is-error p + p, .entry .result.is-failed { color: var(--red); }
 
 /* ---- the bottom row ------------------------------------------------------- */
 
