@@ -10,6 +10,7 @@ import pytest
 import evaluate
 import results
 from fake_claude import FakeClaude
+from mini_pilot import NoMiniModel
 from pilot import NoKey
 from scoring import load_instructions
 
@@ -20,12 +21,21 @@ def pick(*numbers):
     return [each for each in ALL if each["id"] in numbers]
 
 
-def run(folder, instructions, *replies, drivers=("model",), repeats=1):
-    claude = FakeClaude(*replies)
-    path = evaluate.evaluate(
-        instructions, drivers, repeats, folder / "simulator", claude.client, "a-model", say=lambda text: None,
-    )
-    return lines(path)
+class PretendMini:
+    """Stands in for our own model, so these tests need no PyTorch. It always writes the same thing."""
+
+    def __init__(self, code):
+        self.code = code
+
+    def write(self, sentence):
+        return self.code
+
+
+def run(folder, instructions, *replies, drivers=("claude",), repeats=1, mini="f30"):
+    models = {"claude": ("a-model", FakeClaude(*replies).client), "mini": ("mini-test", PretendMini(mini))}
+    return lines(evaluate.evaluate(
+        instructions, drivers, repeats, folder / "simulator", models, say=lambda text: None,
+    ))
 
 
 def lines(path):
@@ -50,7 +60,7 @@ def test_the_baseline_runs_everything(tmp_path):
     assert (first["result"], first["did"], first["reply"], first["model"]) == ("pass", "forward 30", "Done.", "")
 
 
-def test_the_model_is_judged_on_what_the_rover_did(tmp_path):
+def test_claude_is_judged_on_what_the_rover_did(tmp_path):
     (right, wrong) = run(
         tmp_path, pick(8, 6),  # 6 is "forward 30, then right". 8 is "forward 80".
         ("forward", {"cm": 30}), ("turn", {"degrees": -90}), "I turned right.",
@@ -65,8 +75,25 @@ def test_the_model_is_judged_on_what_the_rover_did(tmp_path):
 
 def test_every_try_starts_afresh(tmp_path):
     claude = FakeClaude("How far?", "How far?")
-    evaluate.evaluate(pick(13), ["model"], 2, tmp_path / "simulator", claude.client, "m", say=lambda text: None)
+    evaluate.evaluate(pick(13), ["claude"], 2, tmp_path / "simulator", {"claude": ("m", claude.client)},
+                      say=lambda text: None)
     assert [len(request["messages"]) for request in claude.requests] == [1, 1]
+
+
+@pytest.mark.parametrize("number, code, result, did, reply", [
+    (1, "f30", "pass", "forward 30", "Done."),
+    (8, "f50 f30", "pass", "forward 80", "Done."),
+    (1, "f30 r90", "fail", "forward 30, right 90", "Done."),
+    (13, "?far", "pass", "", "How far should I go?"),
+    (17, "!do", "pass", "", "I can't do that."),
+    (1, "f30 r", "fail", "", "Sorry, I got muddled."),
+    (1, "", "fail", "", "Sorry, I got muddled."),
+    (1, "f30 f51", "fail", "", "I can't do that. The distance must be between 1 and 50 cm. You asked for 51 cm."),
+    (1, " ".join(["f30"] * 11), "fail", "", "I can't do that. That is more than 10 moves."),
+])
+def test_the_mini_model_drives_within_the_same_limits(tmp_path, number, code, result, did, reply):
+    (line,) = run(tmp_path, pick(number), drivers=["mini"], mini=code)
+    assert (line["result"], line["did"], line["reply"], line["model"]) == (result, did, reply, "mini-test")
 
 
 def test_a_plan_that_breaks_down_counts_as_a_fail(tmp_path):
@@ -78,7 +105,7 @@ def test_an_outage_is_saved_but_not_scored(tmp_path):
     table = run(tmp_path, pick(13, 14), 500, "Which way?")
     assert [line["result"] for line in table] == ["error", "pass"]
     totals = results.read_run(only_file(tmp_path))["totals"]
-    assert totals == {"model": {"passed": 1, "scored": 1, "errors": 1}}
+    assert totals == {"claude": {"passed": 1, "scored": 1, "errors": 1}}
 
 
 @pytest.mark.parametrize("replies, saved", [([401], 1), ([402], 1), ([500, 529, 500], 3)])
@@ -106,45 +133,66 @@ def test_ctrl_c_keeps_what_is_done(tmp_path, monkeypatch):
 
 @pytest.fixture
 def command(tmp_path, monkeypatch):
-    """Run "python evaluate.py ..." with a pretend Claude and a temporary folder."""
+    """Run "python evaluate.py ..." with pretend models and a temporary folder."""
     monkeypatch.setattr(evaluate, "FOLDER", tmp_path)
 
-    def go(*arguments, claude=None, answer="y"):
+    def go(*arguments, claude=None, mini=PretendMini("?far"), answer="y"):
         def client():
             if claude is None:
                 raise NoKey("The language model needs an API key.")
             return claude.client
+
+        def load():
+            if mini is None:
+                raise NoMiniModel("It has not been trained yet.")
+            return mini, {"name": "mini-test"}
         monkeypatch.setattr(evaluate, "make_client", client)
+        monkeypatch.setattr(evaluate.mini_pilot, "load", load)
         monkeypatch.setattr("builtins.input", lambda question: answer)
         evaluate.main(list(arguments))
     return go
 
 
+def test_it_is_free_unless_you_ask_for_claude(command, tmp_path, capsys):
+    command("--only", "13", "--repeats", "1")
+    assert [(line["driver"], line["result"]) for line in lines(only_file(tmp_path))] == [
+        ("baseline", "pass"), ("mini", "pass"),
+    ]
+    assert "ambiguous" in capsys.readouterr().out
+
+
 def test_no_key_means_nothing_is_run(command, tmp_path):
-    with pytest.raises(SystemExit, match="--baseline-only"):
-        command()
+    with pytest.raises(SystemExit, match="leave out --claude"):
+        command("--claude")
     assert list(tmp_path.iterdir()) == []
 
 
 def test_it_asks_before_spending_money(command, tmp_path):
     claude = FakeClaude("How far?")
     with pytest.raises(SystemExit, match="Nothing was run"):
-        command("--only", "13", "--repeats", "1", claude=claude, answer="")
+        command("--claude", "--only", "13", "--repeats", "1", claude=claude, answer="")
     assert claude.requests == [] and list(tmp_path.iterdir()) == []
 
 
-def test_the_whole_command(command, tmp_path, capsys):
-    command("--only", "13", "--repeats", "1", claude=FakeClaude("How far?"))
-    assert [(line["driver"], line["result"]) for line in lines(only_file(tmp_path))] == [
-        ("baseline", "pass"), ("model", "pass"),
-    ]
+def test_all_three_drivers(command, tmp_path, capsys):
+    command("--claude", "--only", "13", "--repeats", "1", claude=FakeClaude("How far?"))
+    table = lines(only_file(tmp_path))
+    assert [line["driver"] for line in table] == ["baseline", "mini", "claude"]
+    assert {line["result"] for line in table} == {"pass"}
     assert "100 input and 20 output tokens" in capsys.readouterr().out
 
 
-def test_the_baseline_needs_no_key(command, tmp_path, capsys):
-    command("--baseline-only", "--repeats", "1")
-    assert len(lines(only_file(tmp_path))) == 20
-    assert "simple" in capsys.readouterr().out
+def test_it_still_works_without_a_trained_model(command, tmp_path, capsys):
+    command("--repeats", "1", mini=None)
+    assert {line["driver"] for line in lines(only_file(tmp_path))} == {"baseline"}
+    assert "Leaving out the mini model" in capsys.readouterr().out
+
+
+def test_the_extra_instructions(command, tmp_path):
+    command("--extra", "--repeats", "1", mini=None)
+    table = lines(only_file(tmp_path))
+    assert len(table) == 40 and {line["set"] for line in table} == {"extra"}
+    assert results.read_run(only_file(tmp_path))["set"] == "extra"
 
 
 @pytest.mark.parametrize("arguments", [("--only", "21"), ("--repeats", "0"), ("--repeats", "21")])
@@ -161,7 +209,7 @@ def test_a_summary_adds_up(tmp_path):
     assert list(summary["groups"]) == ["simple", "multi-step", "ambiguous", "impossible"]
     groups = [group["baseline"] for group in summary["groups"].values()]
     assert sum(group["passed"] for group in groups) == summary["totals"]["baseline"]["passed"]
-    assert summary["totals"]["baseline"]["scored"] == 60 and summary["model"] is None
+    assert summary["totals"]["baseline"]["scored"] == 60 and summary["models"] == {}
     assert [len(each["tries"]) for each in summary["instructions"]] == [3] * 20
 
 

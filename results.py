@@ -12,7 +12,7 @@ from pathlib import Path
 FOLDER = Path(__file__).parent / "results"
 MODES = ("simulator", "real")
 RESULTS = ("pass", "fail", "error")
-DRIVERS = ("model", "baseline")
+DRIVERS = ("claude", "mini", "baseline")
 
 
 def _count(lines):
@@ -54,7 +54,8 @@ def read_run(path):
         return {
             "file": path.name,
             "started": lines[0]["started"],
-            "model": next((line["model"] for line in lines if line["model"]), None),
+            "set": lines[0].get("set") or "main",  # the first file was saved before there were two sets
+            "models": {line["driver"]: line["model"] for line in lines if line["model"]},
             "effort": next((line["effort"] for line in lines if line["effort"]), None),
             "planned": int(lines[0]["planned"]),
             "done": len(lines),

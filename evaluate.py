@@ -1,17 +1,19 @@
 """
-evaluate.py: the experiment. How well does the language model follow instructions?
+evaluate.py: the experiment. How well can each driver follow instructions?
 
 Run it from the lego-rover folder:
 
-    python evaluate.py                    the model and the baseline, 3 times each
-    python evaluate.py --repeats 5        5 times each
-    python evaluate.py --only 6 10        only instructions 6 and 10
-    python evaluate.py --baseline-only    no language model, so no key and no cost
+    python evaluate.py                our mini model and the baseline: free, no key
+    python evaluate.py --claude       Claude as well, charged to your Anthropic account
+    python evaluate.py --extra        the 40 extra instructions instead of the main 20
+    python evaluate.py --repeats 5    try each one 5 times (3 if you do not say)
+    python evaluate.py --only 6 10    only instructions 6 and 10
 
-It gives the 20 instructions in instructions.json to the language model and to a
-simple keyword matcher (baseline.py). It only ever drives the simulator, never the
-real rover. scoring.py marks each try, and every try is saved, good or bad, as one
-line of a CSV file in results/simulator/.
+There are three drivers. Claude is a very large language model. The mini model is
+our own tiny one (mini_model.py). The baseline is a simple keyword matcher
+(baseline.py). They only ever drive the simulator, never the real rover. scoring.py
+marks each try, and every try is saved, good or bad, as one line of a CSV file in
+results/simulator/.
 """
 
 import argparse
@@ -24,26 +26,28 @@ import anthropic
 
 import baseline
 import config
+import mini_pilot
 from help_text import model_problem
 from pilot import EFFORT, NoKey, Pilot, PilotError, make_client
 from results import FOLDER, read_run
-from scoring import add_up, as_text, load_instructions, score
+from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
 from sim import SimRover
 
 COLUMNS = [
     "started",        # when this evaluation began, the same on every line
     "mode",           # always "simulator" here
-    "driver",         # "model" or "baseline"
-    "model",          # which Claude model, or empty for the baseline
-    "effort",         # how hard the model was asked to think
+    "set",            # "main" for instructions.json, "extra" for instructions_extra.json
+    "driver",         # "claude", "mini" or "baseline"
+    "model",          # which model, or empty for the baseline
+    "effort",         # how hard Claude was asked to think
     "planned",        # how many lines the file has if nothing stopped it early
-    "id", "group", "say", "expected",   # from instructions.json
+    "id", "group", "say", "expected",   # from the instructions
     "try",            # 1 for the first time, 2 for the second, and so on
     "result",         # "pass", "fail", or "error" if Claude could not be reached
     "reason",
     "did",            # what the rover really did
-    "tool_calls",     # what the model asked for, in order
-    "reply",          # the model's last words
+    "tool_calls",     # what the model asked for, in order. Some may have been refused
+    "reply",          # the driver's last words
     "seconds", "input_tokens", "output_tokens",
 ]
 
@@ -73,7 +77,7 @@ class WatchedRover(SimRover):
         return result
 
 
-def one_try(instruction, driver, client, model):
+def one_try(instruction, driver, models):
     """Give one instruction to one driver, on a fresh rover. Returns part of a CSV line."""
     rover = WatchedRover()
     rover.connect()
@@ -83,7 +87,11 @@ def one_try(instruction, driver, client, model):
 
     if driver == "baseline":
         reply = baseline.follow(instruction["say"], rover)
+    elif driver == "mini":
+        reply, tool_calls = mini_pilot.follow(instruction["say"], rover, models["mini"][1])
     else:
+        name, client = models["claude"]
+
         def tell(kind, text, **_):
             if kind == "command":
                 tool_calls.append(text)
@@ -91,7 +99,7 @@ def one_try(instruction, driver, client, model):
         pilot = Pilot(rover)  # a new one each time, so it remembers nothing
         try:
             reply = pilot.follow(
-                instruction["say"], client, model, tell,
+                instruction["say"], client, name, tell,
                 may_move=lambda command, words: True, cancelled=lambda: False,
             )
         except PilotError as failure:
@@ -115,8 +123,14 @@ def one_try(instruction, driver, client, model):
     }, error
 
 
-def evaluate(instructions, drivers, repeats, folder, client=None, model="", say=print):
-    """Run everything and save each try as soon as it is done. Returns the CSV file's path."""
+def evaluate(instructions, drivers, repeats, folder, models=None, which="main", say=print):
+    """
+    Run everything and save each try as soon as it is done. Returns the CSV file's path.
+
+    models has a name and something to call for each driver that needs one:
+        {"claude": ("claude-sonnet-5-6", client), "mini": ("mini-0.8m", model)}
+    """
+    models = models or {}
     now = datetime.now().astimezone()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{now:%Y-%m-%d-%H%M%S}.csv"
@@ -131,12 +145,12 @@ def evaluate(instructions, drivers, repeats, folder, client=None, model="", say=
             for driver in drivers:
                 say(f"\n{driver}, try {number} of {repeats}")
                 for instruction in instructions:
-                    line, error = one_try(instruction, driver, client, model)
+                    line, error = one_try(instruction, driver, models)
                     table.writerow({
                         "started": now.isoformat(timespec="seconds"), "mode": "simulator",
-                        "driver": driver, "planned": planned, "try": number,
-                        "model": model if driver == "model" else "",
-                        "effort": EFFORT if driver == "model" else "",
+                        "set": which, "driver": driver, "planned": planned, "try": number,
+                        "model": models[driver][0] if driver in models else "",
+                        "effort": EFFORT if driver == "claude" else "",
                         **{key: instruction[key] for key in ("id", "group", "say", "expected")},
                         **line,
                     })
@@ -159,18 +173,19 @@ def print_summary(path):
     if errors:
         print(f"\n{errors} tries could not reach Claude. They are saved but not scored.")
     if run["tokens"]["input"]:
-        print(f"\nThe model used {run['tokens']['input']:,} input and {run['tokens']['output']:,} output tokens.")
+        print(f"\nClaude used {run['tokens']['input']:,} input and {run['tokens']['output']:,} output tokens.")
 
 
 def main(arguments=None):
     parser = argparse.ArgumentParser(description="Test how well instructions are followed, in the simulator.")
+    parser.add_argument("--claude", action="store_true", help="test Claude as well (needs an API key and costs money)")
+    parser.add_argument("--extra", action="store_true", help="use the 40 extra instructions instead of the main 20")
     parser.add_argument("--repeats", type=int, default=3, help="how many times to try each instruction (default 3)")
     parser.add_argument("--only", type=int, nargs="+", metavar="ID", help="only these instructions")
-    parser.add_argument("--baseline-only", action="store_true", help="skip the language model: no key, no cost")
-    parser.add_argument("--yes", action="store_true", help="do not ask before using the language model")
+    parser.add_argument("--yes", action="store_true", help="do not ask before using Claude")
     options = parser.parse_args(arguments)
 
-    instructions = load_instructions()
+    instructions = load_instructions(EXTRA_FILE if options.extra else INSTRUCTIONS_FILE)
     if options.only:
         unknown = set(options.only) - {each["id"] for each in instructions}
         if unknown:
@@ -179,27 +194,29 @@ def main(arguments=None):
     if not 1 <= options.repeats <= 20:
         parser.error("--repeats must be from 1 to 20")
 
-    drivers, client, model = ["baseline"], None, ""
-    if not options.baseline_only:
+    models = {}
+    try:
+        mini, about = mini_pilot.load()
+        models["mini"] = (about["name"], mini)
+    except mini_pilot.NoMiniModel as error:
+        print(f"Leaving out the mini model. {error}")
+    if options.claude:
         try:
-            client = make_client()
+            models["claude"] = (config.load()["model"], make_client())
         except NoKey as error:
-            sys.exit(f"{error} See \"Add your API key\" in README.md.\n"
-                     "Or try it without one: python evaluate.py --baseline-only")
-        drivers.append("model")
-        model = config.load()["model"]
+            sys.exit(f"{error} See \"Add your API key\" in README.md.\nOr leave out --claude, which is free.")
         if not options.yes:
-            tries = len(instructions) * options.repeats
-            print(f"This gives {model} {tries} instructions to follow in the simulator.\n"
-                  "Each one takes a few requests to Claude, charged to your Anthropic account.")
+            print(f"This gives {models['claude'][0]} {len(instructions) * options.repeats} instructions to follow "
+                  "in the simulator.\nEach one takes a few requests to Claude, charged to your Anthropic account.")
             if input("Carry on? Type y for yes: ").strip().lower() not in ("y", "yes"):
                 sys.exit("Nothing was run.")
+    drivers = ["baseline", *models]
 
     folder = FOLDER / "simulator"
     before = set(folder.glob("*.csv"))
     ending = None
     try:
-        evaluate(instructions, drivers, options.repeats, folder, client, model)
+        evaluate(instructions, drivers, options.repeats, folder, models, "extra" if options.extra else "main")
     except KeyboardInterrupt:
         ending = "Stopped early, because you pressed Ctrl+C."
     except GiveUp as error:
