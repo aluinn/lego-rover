@@ -25,6 +25,7 @@ import results
 from calibration import Calibration, CalibrationError
 from help_text import MODEL_HELP, connection_help
 from history import History
+from measure import Measuring, MeasureError
 from pilot import Cancelled, NoModel, Pilot, PilotError
 from rover import Rover
 from safety import MoveRefused
@@ -47,7 +48,7 @@ class Busy(Exception):
 class Control:
     """Decides which rover is in use, which page is in charge, and who may act."""
 
-    def __init__(self, real, simulator, history=None, load_model=pilot.load):
+    def __init__(self, real, simulator, history=None, load_model=pilot.load, results_folder=results.FOLDER):
         self.rovers = {"real": real, "simulator": simulator}
         self.pilots = {mode: Pilot(rover) for mode, rover in self.rovers.items()}
         self.load_model = load_model
@@ -62,6 +63,8 @@ class Control:
         self.last_heard = time.monotonic()  # when that page last spoke to us
         self.doing = None                   # the action in progress, if any
         self.calibration = None             # a Calibration while that screen is open
+        self.measuring = None               # a Measuring while the scoring screen is open
+        self.results_folder = results_folder
         self.history = history              # writes to logs/, or None in tests
         self._held = None                   # the id of the button press being held
         self._released = deque(maxlen=50)   # ids of button presses that have ended
@@ -133,7 +136,7 @@ class Control:
         """Stop and disconnect everything, and go back to the simulator."""
         self._released.append(self._held)
         self.cancel_plan()
-        if self.doing in ("driving", "calibrating", "your instruction"):
+        if self.doing in ("driving", "calibrating", "your instruction", "a scored try"):
             try:
                 self.rover.stop()
             except Exception as error:
@@ -143,6 +146,7 @@ class Control:
             if self._turn.acquire(timeout=1):
                 self._turn.release()
         self.close_calibration()
+        self.close_measuring()
         for rover in self.rovers.values():
             try:
                 self._leave(rover)
@@ -166,6 +170,7 @@ class Control:
         def work():
             if mode != self.mode:
                 self.close_calibration()
+                self.close_measuring()
                 self._leave(self.rover)
                 self.mode = mode
                 # Always start with approval on for the real rover.
@@ -190,6 +195,7 @@ class Control:
     def disconnect(self):
         def work():
             self.close_calibration()
+            self.close_measuring()
             self.rover.disconnect()
             self.note("manual", "Disconnected")
         self.act("disconnecting", work)
@@ -271,13 +277,23 @@ class Control:
         text = text.strip() if isinstance(text, str) else ""
         if not 0 < len(text) <= MAX_LETTERS:
             raise MoveRefused(f"Type an instruction of up to {MAX_LETTERS} letters.")
+        if self.measuring:
+            raise MoveRefused("Close the scoring screen first.")
+        self._start_plan("your instruction", text, tell=self.note)
+
+    def _start_plan(self, doing, text, tell, always_ask=False, ended=lambda problem=None: None):
+        """
+        Load the model, then follow an instruction in the background.
+        tell hears everything that happens. ended is called at the end, with a
+        reason if the plan did not finish.
+        """
         if self.rover.status()["connection"] != "connected":
             raise MoveRefused("Connect first.")
         if self.calibration:
             raise MoveRefused("Finish calibrating first.")
         if not self._turn.acquire(blocking=False):
             raise Busy(f"Please wait: still busy with {self.doing or 'something else'}.")
-        self.doing = "your instruction"
+        self.doing = doing
         plan = self._plan = threading.Event()
         pilot = self.pilots[self.mode]
         try:
@@ -287,31 +303,36 @@ class Control:
         except BaseException:
             self._end_plan()
             raise
-        threading.Thread(target=self._follow, args=(text, pilot, model, about["name"], plan), daemon=True).start()
+        threading.Thread(
+            target=self._follow, args=(text, pilot, model, about["name"], plan, tell, always_ask, ended), daemon=True,
+        ).start()
 
     def _end_plan(self):
         self._plan = None
         self.doing = None
         self._turn.release()
 
-    def _follow(self, text, pilot, model, name, plan):
+    def _follow(self, text, pilot, model, name, plan, tell, always_ask, ended):
         """Runs in the background until the model has finished or been stopped."""
+        problem = None
         try:
-            self.note("instruction", text, model=name, approve_moves=self.approve_moves)
+            self.note("instruction", text, model=name, approve_moves=always_ask or self.approve_moves)
             pilot.follow(
-                text, model, name, tell=self.note, cancelled=plan.is_set,
-                may_move=lambda command, words: self._may_move(command, words, plan),
+                text, model, name, tell=tell, cancelled=plan.is_set,
+                may_move=lambda command, words: self._may_move(command, words, plan, always_ask),
             )
         except Cancelled:
-            pass  # whoever cancelled it has already said so
+            problem = "STOP was pressed."  # whoever cancelled it has already said so
         except Exception as error:
             log.warning("The plan ended early: %r", error)
-            self.note("error", str(error) if isinstance(error, PilotError) else f"Something went wrong: {error}")
+            problem = str(error) if isinstance(error, PilotError) else f"Something went wrong: {error}"
+            self.note("error", problem)
             try:
                 self.rover.stop()
             except Exception as stop_error:
                 log.error("Could not stop after a problem: %r", stop_error)
         finally:
+            ended(problem)
             self._end_plan()
 
     def cancel_plan(self):
@@ -322,9 +343,9 @@ class Control:
         plan.set()
         return True
 
-    def _may_move(self, command, words, plan):
+    def _may_move(self, command, words, plan, always_ask=False):
         """Ask you about a move, if approval is on. Waits for your answer."""
-        if not self.approve_moves:
+        if not (always_ask or self.approve_moves):
             return True
         question = {"id": str(uuid.uuid4()), "command": command, "words": words, "answer": None}
         self.question = question
@@ -391,6 +412,91 @@ class Control:
             raise CalibrationError("There is no such button.")
         return self.act("calibrating", work)
 
+    # ---- scoring the rover by hand ------------------------------------------
+
+    def open_measuring(self):
+        if self.rover.status()["connection"] != "connected":
+            raise MeasureError("Connect first.")
+        if self.calibration:
+            raise MeasureError("Finish calibrating first.")
+        real = self.mode == "real"
+        if real and not self.rover.settings["calibrated"]:
+            raise MeasureError("Calibrate the rover first, or its distances will mean nothing.")
+        if self.measuring is None:
+            _, about = self.get_model()
+            # In the simulator this is only practice, so there is no folder to save in.
+            folder = self.results_folder / "real" if real else None
+            self.measuring = Measuring(about["name"], folder, self._conditions if real else dict)
+
+    def close_measuring(self):
+        if self.measuring:
+            self.measuring.close()
+            self.measuring = None
+
+    def _conditions(self):
+        """Saved with every real try, so you can describe the rover in a paper."""
+        settings = self.rovers["real"].settings
+        return {
+            "battery": self.rovers["real"].status()["battery"], "speed": settings["speed"],
+            "cm_per_wheel_turn": round(settings["cm_per_wheel_turn"], 2),
+            "degrees_per_wheel_turn": round(settings["degrees_per_wheel_turn"], 1),
+        }
+
+    def measure(self, action, answer):
+        """Do one thing on the scoring screen."""
+        if action == "open":
+            return self.act("opening the scoring screen", self.open_measuring)
+        if action == "close":
+            return self.act("closing the scoring screen", self.close_measuring)
+        measuring = self.measuring
+        if measuring is None:
+            raise MeasureError("Open the scoring screen first.")
+        if action == "measured":  # the plan is waiting for this, so do not wait for a turn
+            return measuring.measured(answer.get("saw"), answer.get("amount"))
+        if action == "go":
+            return self._start_try(measuring)
+
+        def score():
+            measuring.save() if action == "save" else measuring.count_as_fail()
+            self._note_try(measuring)
+
+        def do_not_count():
+            measuring.do_not_count(answer.get("reason"))
+            self._note_try(measuring)
+
+        work = {
+            "begin": lambda: measuring.begin(answer.get("set"), answer.get("repeats")),
+            "carry-on": lambda: measuring.carry_on(answer.get("file")),
+            "skip": measuring.skip,
+            "save": score,
+            "fail": score,
+            "do-not-count": do_not_count,
+            "next": measuring.next,
+        }.get(action)
+        if work is None:
+            raise MeasureError("There is no such button.")
+        return self.act("scoring", work)
+
+    def _note_try(self, measuring):
+        line = measuring.lines[-1]
+        words = {"pass": "Pass", "fail": "Fail", "void": "Not counted"}[line["result"]]
+        self.note("manual", f"Instruction {line['id']}, try {line['try']}: {words}. {line['reason']}", measured=line)
+
+    def _start_try(self, measuring):
+        """Drive one try. It waits for you before each move, and again after it."""
+        measuring.go()
+
+        def tell(kind, text, **details):
+            self.note(kind, text, **details)
+            measuring.hear(kind, text, details, cancelled=self._plan.is_set)
+
+        try:
+            self.rover.reset_path()  # the map shows just this try
+            self._start_plan("a scored try", measuring.instruction["say"], tell, always_ask=True, ended=measuring.ended)
+        except BaseException:
+            measuring.step = "ready"  # nothing began, so it can be started again
+            raise
+
     # ---- what the page shows ------------------------------------------------
 
     def status(self, last_id=0):
@@ -401,6 +507,7 @@ class Control:
             "log": self.entries_after(last_id),
             "calibrated": self.rovers["real"].settings["calibrated"],
             "calibration": self.calibration.status() if self.calibration else None,
+            "measuring": self.measuring.status() if self.measuring else None,
             "model": self._model[1]["name"] if self._model else "Mini model",
             "approve_moves": self.approve_moves,
             "question": self._question_status(),
@@ -439,7 +546,7 @@ class Control:
                 log.warning("Watchdog problem: %r", error)
 
 
-def make_app(control, port=PORT, results_folder=results.FOLDER):
+def make_app(control, port=PORT):
     """Build the web server. The tests call this with a pretend rover."""
     app = Flask(__name__)
     app.json.sort_keys = False  # keep simple, multi-step, ambiguous, impossible in that order
@@ -493,7 +600,7 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
             return problem(error.description, error.code)
         if isinstance(error, Busy):
             return problem(str(error), 409)
-        if isinstance(error, CalibrationError):
+        if isinstance(error, (CalibrationError, MeasureError)):
             return problem(str(error), 400)
         if isinstance(error, NoModel):
             return problem(str(error), 400, help={**MODEL_HELP, "reason": str(error)})
@@ -516,12 +623,12 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
 
     @app.get("/api/results")
     def all_results():
-        return jsonify(ok=True, results=results.all_runs(results_folder))
+        return jsonify(ok=True, results=results.all_runs(control.results_folder))
 
     @app.get("/results/<any(simulator, real):mode>/<name>.csv")
     def raw_results(mode, name):
         # send_from_directory never leaves the folder it is given.
-        return send_from_directory(results_folder / mode, f"{name}.csv", as_attachment=True)
+        return send_from_directory(control.results_folder / mode, f"{name}.csv", as_attachment=True)
 
     @app.post("/api/hello")
     def hello():
@@ -615,6 +722,11 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
     def calibrate(action):
         result = control.calibrate(action, request.get_json(silent=True) or {})
         return moved(result if action == "test" else None)
+
+    @app.post("/api/measure/<action>")
+    def measure(action):
+        control.measure(action, request.get_json(silent=True) or {})
+        return jsonify(ok=True)
 
     @app.post("/api/hub-is-off")
     def hub_is_off():

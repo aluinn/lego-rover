@@ -51,6 +51,10 @@ class PretendRover:
         self.calls.append(f"forward({cm})")
         return MoveResult(f"forward({cm})", True, cm, f"Forward {cm} cm")
 
+    def backward(self, cm, still_wanted=None):
+        self.calls.append(f"backward({cm})")
+        return MoveResult(f"backward({cm})", True, cm, f"Backward {cm} cm")
+
     def turn(self, degrees, still_wanted=None):
         self.calls.append(f"turn({degrees})")
         return MoveResult(f"turn({degrees})", True, degrees, f"Right {degrees}")
@@ -393,11 +397,11 @@ def test_a_real_move_cut_short_by_leaving_is_logged_as_real(rover, path):
 
 @pytest.fixture
 def results_page(control, tmp_path):
-    folder = tmp_path / "results"
+    folder = control.results_folder = tmp_path / "results"
     evaluate.evaluate(
         load_instructions(), ["baseline"], 1, folder / "simulator", say=lambda text: None,
     )
-    return Page(make_app(control, results_folder=folder)), folder
+    return Page(make_app(control)), folder
 
 
 def test_the_results_page_shows_saved_results(results_page):
