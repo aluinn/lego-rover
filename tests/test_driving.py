@@ -169,7 +169,9 @@ def test_bluetooth_dropping_during_a_move(make_rover):
 def test_no_sensor(make_rover):
     rover, hub = make_rover()
     assert rover.read_distance() is None
-    assert rover.status()["distance"] == {"attached": False, "cm": None, "far": False}
+    assert rover.status()["distance"] == {
+        "attached": False, "cm": None, "far": False, "too_close": False,
+    }
 
 
 @pytest.mark.parametrize("port", [0x02, 0x03])
@@ -177,7 +179,10 @@ def test_live_distance_from_either_port(make_rover, port):
     rover, hub = make_rover(plugged_in={port: DevTypes.VISION_SENSOR})
     assert rover.status()["distance"]["far"] is True
     hub.set_distance(5)
-    assert wait_until(lambda: rover.status()["distance"] == {"attached": True, "cm": 13, "far": False})
+    assert wait_until(lambda: rover.status()["distance"]["cm"] == 13)
+    assert rover.status()["distance"] == {"attached": True, "cm": 13, "far": False, "too_close": False}
+    hub.set_distance(3)
+    assert wait_until(lambda: rover.status()["distance"]["too_close"])
 
 
 def test_refuses_forward_when_something_is_close(make_rover):

@@ -89,4 +89,6 @@ def test_has_the_same_methods_as_the_real_rover():
 
 
 def test_reports_the_same_things_as_the_real_rover():
-    assert set(Rover().status()) == set(SimRover().status())
+    real, simulated = Rover().status(), SimRover().status()
+    assert set(real) == set(simulated)
+    assert set(real["distance"]) == set(simulated["distance"])

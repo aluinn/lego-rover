@@ -89,6 +89,6 @@ class SimRover(SafeRover):
                 "D": None,
             } if connected else None,
             "light_on": self._light_on,
-            "distance": {"attached": False, "cm": None, "far": False},
+            "distance": {"attached": False, "cm": None, "far": False, "too_close": False},
             **self._motion_status(),
         }

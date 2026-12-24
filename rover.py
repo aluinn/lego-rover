@@ -24,7 +24,7 @@ from pylgbst.peripherals import COLOR_BLACK, COLOR_BLUE, EncodedMotor, Motor, Vi
 
 import config
 from hub_link import HUB_HANDLE, HubLink
-from safety import SafeRover, SensorNotReady, check_speed
+from safety import TOO_CLOSE_CM, SafeRover, SensorNotReady, check_speed
 
 log = logging.getLogger("rover")
 
@@ -383,6 +383,7 @@ class Rover(SafeRover):
             "attached": attached,
             "cm": None if cm is None else round(cm),
             "far": cm is not None and cm >= SENSOR_RANGE_INCHES * CM_PER_INCH,
+            "too_close": cm is not None and cm < TOO_CLOSE_CM,
         }
 
     @staticmethod
