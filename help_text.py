@@ -104,11 +104,23 @@ KEY_HELP = {
     "title": "Add your Anthropic API key",
     "steps": [
         # Finder hides files whose names start with a dot, so these steps use Terminal.
-        "Make a key at platform.claude.com, under API keys. Each instruction costs a little money. "
-        "Everything else here works without a key.",
+        "Or choose Mini instead. It is free and needs no key.",
+        "Make a key at platform.claude.com, under API keys. Each instruction costs a little money.",
         "Open a new Terminal window and run: cd ~/Desktop/lego-rover && cp -n .env.example .env",
         "Then run: open -e .env   Paste your key after ANTHROPIC_API_KEY= and save the file.",
         "Press Send again. You do not need to restart anything.",
+    ],
+}
+
+
+MINI_HELP = {
+    "kind": "Mini model not ready",
+    "title": "Set up the mini model",
+    "steps": [
+        "In the Terminal window that is running this page, press Ctrl+C.",
+        "Run: source .venv/bin/activate",
+        "Run: pip install -r requirements-mini.txt",
+        "Run: python app.py   Or choose Claude instead, which needs an API key.",
     ],
 }
 
