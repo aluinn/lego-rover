@@ -6,9 +6,11 @@ import time
 import pytest
 
 import app as app_module
+import config
 from app import Control, make_app
 from conftest import wait_until
 from hub_link import HubNotFound
+from safety import MoveRefused, MoveResult
 from sim import SimRover
 
 
@@ -19,12 +21,14 @@ class PretendRover:
         self.connection = "disconnected"
         self.calls = []
         self.fail_with = None
-        self.hold = None  # an Event: connect() waits for it
+        self.wait_for = None  # an Event: connect() waits for it
+        self.settings = dict(config.DEFAULTS)
+        self.held_for = 0
 
     def connect(self):
         self.calls.append("connect")
-        if self.hold:
-            self.hold.wait(5)
+        if self.wait_for:
+            self.wait_for.wait(5)
         if self.fail_with:
             raise self.fail_with
         self.connection = "connected"
@@ -40,6 +44,27 @@ class PretendRover:
         self.calls.append("stop")
         if self.fail_with:
             raise self.fail_with
+
+    def forward(self, cm):
+        self.calls.append(f"forward({cm})")
+        return MoveResult(f"forward({cm})", True, cm, f"Forward {cm} cm")
+
+    def turn(self, degrees):
+        self.calls.append(f"turn({degrees})")
+        return MoveResult(f"turn({degrees})", True, degrees, f"Right {degrees}")
+
+    def hold(self, direction, still_held):
+        if direction == "blocked":
+            raise MoveRefused("Something is about 4 cm ahead.")
+        self.calls.append(f"hold {direction}")
+        started = time.monotonic()
+        while still_held() and time.monotonic() - started < 3:
+            time.sleep(0.005)
+        self.held_for = time.monotonic() - started
+        return MoveResult("forward(50)", False, 7, "Forward 7 cm")
+
+    def reset_path(self):
+        self.calls.append("reset_path")
 
     def status(self):
         return {"connection": self.connection, "battery": None, "devices": None, "light_on": None}
@@ -146,7 +171,7 @@ def test_a_failed_connection_gives_help(page, rover):
 
 def test_stop_works_while_something_else_is_busy(page, rover):
     page.post("/api/mode", {"mode": "real"})
-    rover.hold = threading.Event()
+    rover.wait_for = threading.Event()
     connecting = threading.Thread(target=page.post, args=("/api/connect",))
     connecting.start()
     assert wait_until(lambda: "connect" in rover.calls)
@@ -157,7 +182,7 @@ def test_stop_works_while_something_else_is_busy(page, rover):
     assert time.time() - started < 0.5
     assert "stop" in rover.calls and "blink" not in rover.calls
 
-    rover.hold.set()
+    rover.wait_for.set()
     connecting.join()
 
 
@@ -191,12 +216,12 @@ def test_an_old_page_closing_does_not_disturb_the_new_one(app, real_page, contro
 
 def test_closing_the_page_while_connecting_lets_go_afterwards(page, rover):
     page.post("/api/mode", {"mode": "real"})
-    rover.hold = threading.Event()
+    rover.wait_for = threading.Event()
     connecting = threading.Thread(target=page.post, args=("/api/connect",))
     connecting.start()
     assert wait_until(lambda: "connect" in rover.calls)
     page.post("/api/bye")
-    rover.hold.set()
+    rover.wait_for.set()
     connecting.join()
     assert rover.connection == "disconnected"
 
@@ -226,3 +251,116 @@ def test_moving_warning_survives_a_reload_until_you_confirm(real_page, rover, co
 def test_an_open_page_is_told_when_the_server_restarted(app):
     page = Page(app)  # it never said hello to this server
     assert page.get("/api/status").json["say_hello"] is True
+
+
+# ---- hold to drive ------------------------------------------------------------
+
+def start_holding(page, press="press-1", direction="forward"):
+    answers = []
+    thread = threading.Thread(
+        target=lambda: answers.append(page.post("/api/hold", {"press": press, "direction": direction}))
+    )
+    thread.start()
+    return thread, answers
+
+
+def test_holding_drives_until_release(real_page, rover):
+    thread, answers = start_holding(real_page)
+    assert wait_until(lambda: "hold forward" in rover.calls)
+    assert real_page.get("/api/status").json["doing"] == "driving"
+    real_page.post("/api/release", {"press": "press-1"})
+    thread.join(timeout=1)
+    assert answers[0].json["ok"] is True
+    assert rover.calls == ["hold forward", "stop"] and rover.held_for < 0.5
+    assert real_page.get("/api/status").json["log"][-1]["text"] == "Forward 7 cm"
+
+
+def test_a_release_that_arrives_first_means_nothing_moves(real_page, rover):
+    real_page.post("/api/release", {"press": "press-1"})
+    assert real_page.post("/api/hold", {"press": "press-1", "direction": "forward"}).json["ok"]
+    assert rover.calls == []
+
+
+def test_releasing_an_old_press_does_not_stop_a_new_one(real_page, rover):
+    thread, answers = start_holding(real_page, press="new")
+    assert wait_until(lambda: "hold forward" in rover.calls)
+    real_page.post("/api/release", {"press": "old"})
+    assert "stop" not in rover.calls
+    real_page.post("/api/release", {"press": "new"})
+    thread.join(timeout=1)
+
+
+@pytest.mark.parametrize("path", ["/api/stop", "/api/bye", "/api/hello"])
+def test_stop_closing_and_reloading_all_end_a_hold(real_page, rover, path):
+    thread, answers = start_holding(real_page)
+    assert wait_until(lambda: "hold forward" in rover.calls)
+    real_page.post(path)
+    thread.join(timeout=1)
+    assert rover.held_for < 0.5
+
+
+def test_holding_ends_if_the_page_goes_quiet(real_page, rover, monkeypatch):
+    monkeypatch.setattr(app_module, "HOLD_TIMEOUT", 0.2)
+    thread, answers = start_holding(real_page)
+    thread.join(timeout=2)  # no release and no status requests
+    assert 0.1 < rover.held_for < 0.6
+
+
+def test_only_one_thing_drives_at_a_time(real_page, rover):
+    thread, answers = start_holding(real_page)
+    assert wait_until(lambda: "hold forward" in rover.calls)
+    assert real_page.post("/api/hold", {"press": "press-2", "direction": "left"}).status_code == 409
+    real_page.post("/api/release", {"press": "press-1"})
+    thread.join(timeout=1)
+    assert "hold left" not in rover.calls
+
+
+def test_a_refused_move_explains_why(real_page):
+    answer = real_page.post("/api/hold", {"press": "p", "direction": "blocked"})
+    assert answer.status_code == 400 and "4 cm ahead" in answer.json["message"]
+    assert real_page.get("/api/status").json["log"][-1]["kind"] == "error"
+
+
+def test_a_press_needs_an_id(real_page, rover):
+    assert real_page.post("/api/hold", {"direction": "forward"}).status_code == 400
+    assert rover.calls == []
+
+
+# ---- calibration ----------------------------------------------------------------
+
+def test_calibration_is_only_for_the_connected_real_rover(page):
+    assert page.post("/api/calibration/open").status_code == 400
+
+
+def test_calibrating_from_the_page(real_page, rover, monkeypatch):
+    saved = []
+    monkeypatch.setattr(config, "save", saved.append)
+    real_page.post("/api/calibration/open")
+    for answer in ({"saw": "forward"}, {"amount": 27}, {"saw": "right", "amount": 180}):
+        assert real_page.post("/api/calibration/test").json["ok"]
+        assert real_page.post("/api/calibration/answer", answer).json["ok"]
+    assert real_page.get("/api/status").json["calibration"]["step"] == "finished"
+    assert real_page.post("/api/calibration/save").json["ok"]
+    assert saved[0]["cm_per_wheel_turn"] == pytest.approx(13.5 * 0.9)
+    status = real_page.get("/api/status").json
+    assert status["calibration"] is None and status["calibrated"] is True
+
+
+@pytest.mark.parametrize("leave", [
+    ("/api/calibration/close", None), ("/api/disconnect", None),
+    ("/api/mode", {"mode": "simulator"}), ("/api/bye", None),
+])
+def test_leaving_calibration_puts_the_old_settings_back(real_page, rover, control, leave):
+    before = dict(rover.settings)
+    real_page.post("/api/calibration/open")
+    real_page.post("/api/calibration/test")
+    real_page.post("/api/calibration/answer", {"saw": "backward"})
+    assert rover.settings != before
+    real_page.post(*leave)
+    assert rover.settings == before and control.calibration is None
+
+
+def test_unknown_calibration_buttons_are_refused(real_page):
+    assert real_page.post("/api/calibration/save").status_code == 400  # not open yet
+    real_page.post("/api/calibration/open")
+    assert real_page.post("/api/calibration/explode").status_code == 400
