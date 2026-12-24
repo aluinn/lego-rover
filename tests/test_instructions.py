@@ -168,6 +168,27 @@ def test_a_late_click_cannot_approve_the_next_move(desk):
     assert desk.finished()
 
 
+# ---- answering the model's questions ------------------------------------------------------
+
+def test_your_answer_carries_on_the_same_conversation(desk):
+    desk = desk("How far?", "Done.")
+    for text in ("go forward", "20 cm"):
+        desk.send(text)
+        assert desk.finished()
+    assert len(desk.claude.requests[1]["messages"]) == 3
+
+
+@pytest.mark.parametrize("path", ["/api/stop", "/api/reset-path"])
+def test_stop_and_reset_start_a_new_conversation(desk, path):
+    desk = desk("How far?", "Hello.")
+    desk.send("go forward")
+    assert desk.finished()
+    desk.page.post(path)
+    desk.send("20 cm")
+    assert desk.finished()
+    assert len(desk.claude.requests[1]["messages"]) == 1
+
+
 # ---- STOP, and leaving the page ---------------------------------------------------------
 
 def test_stop_cancels_the_rest_of_the_plan(desk):

@@ -217,6 +217,8 @@ class Control:
         """STOP does not wait for its turn, so it works during anything else."""
         self._released.append(self._held)
         had_plan = self.cancel_plan()
+        if not had_plan:
+            self.pilots[self.mode].forget()  # a cancelled plan forgets by itself
         self.rover.stop()
         self.note("manual", "Stop. The rest of the plan is cancelled." if had_plan else "Stop")
 
@@ -258,7 +260,10 @@ class Control:
         return result
 
     def reset_path(self):
-        self.act("resetting the path", self.rover.reset_path)
+        def work():
+            self.rover.reset_path()
+            self.pilots[self.mode].forget()  # what it knew about the position is wrong now
+        self.act("resetting the path", work)
 
     # ---- the language model -------------------------------------------------
 
@@ -289,7 +294,7 @@ class Control:
             self.note("instruction", text, model=model, approve_moves=self.approve_moves)
             self.pilots[self.mode].follow(
                 text, client, model, tell=self.note, cancelled=plan.is_set,
-                may_move=lambda command: self._may_move(command, plan),
+                may_move=lambda command, words: self._may_move(command, words, plan),
             )
         except Cancelled:
             pass  # whoever cancelled it has already said so
@@ -313,11 +318,11 @@ class Control:
         plan.set()
         return True
 
-    def _may_move(self, command, plan):
+    def _may_move(self, command, words, plan):
         """Ask you about a move, if approval is on. Waits for your answer."""
         if not self.approve_moves:
             return True
-        question = {"id": str(uuid.uuid4()), "command": command, "answer": None}
+        question = {"id": str(uuid.uuid4()), "command": command, "words": words, "answer": None}
         self.question = question
         try:
             while question["answer"] is None and not plan.is_set():
@@ -400,7 +405,7 @@ class Control:
 
     def _question_status(self):
         question = self.question
-        return {"id": question["id"], "command": question["command"]} if question else None
+        return {key: question[key] for key in ("id", "command", "words")} if question else None
 
     # ---- the watchdog -------------------------------------------------------
 
