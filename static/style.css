@@ -109,9 +109,9 @@ button, input, textarea { font: inherit; color: inherit; }
   background: var(--red); color: var(--ink);
   font-weight: 600; font-size: 15px; letter-spacing: 0.08em;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  transition: border-color 0.15s;
 }
-.stop:hover { background: var(--ink); color: var(--red); }
+.stop:hover { border-color: var(--paper); }  /* stays solid red */
 .stop:active { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 
 /* ---- page ----------------------------------------------------------------- */
