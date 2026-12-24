@@ -215,7 +215,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) letGo
 const CALIBRATION_STEPS = {
   direction: {
     title: "Which way is forward?",
-    text: "Put the rover on the floor with half a metre clear in front and behind. It will try to go forward 10 cm. If it has a distance sensor, the end the sensor points to is the front.",
+    text: "Put the rover on the floor with half a metre clear in front and behind. It will try to go forward 10 cm. The front is the end with the distance sensor, as in the picture.",
     test: "Drive the test",
   },
   distance: {
@@ -554,6 +554,7 @@ function showReadings({ mode, connection, battery, devices, distance }) {
     const name = devices ? devices[port] : undefined;
     $(`device-${port}`).textContent = name ?? (devices ? "Not attached" : "Unknown");
     $(`device-${port}`).classList.toggle("is-empty", !name);
+    $(`picture-${port}`).classList.toggle("is-attached", Boolean(name));
   }
   const attached = devices ? Object.values(devices).filter(Boolean).length : 0;
   $("devices-status").textContent = devices ? `${attached} attached` : "";
