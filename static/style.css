@@ -134,6 +134,8 @@ main {
   font: 400 12px/16px var(--mono);
   letter-spacing: 0.2em; text-transform: uppercase;
 }
+.eyebrow a { margin-left: 16px; color: var(--muted); text-decoration: none; transition: color 0.15s; }
+.eyebrow a:hover { color: var(--paper); }
 h1 {
   font: 400 36px/1 var(--serif);  /* small enough to share a row with the buttons */
   letter-spacing: -0.025em;
