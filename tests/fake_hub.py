@@ -34,6 +34,15 @@ class FakeHub:
         self.received = []
         self.client = None
         self.writes_in_progress = 0
+        # Motors and sensor
+        self.angles = {0x00: 1000, 0x01: -500}  # they do not start at zero in real life
+        self.degrees_per_second = 20000         # fast, so the tests are quick
+        self.stuck = False                      # True: the wheels cannot turn
+        self.joined_reports = False             # True: report on several ports at once
+        self.repeat_brake_report = 0            # seconds until a second, late report
+        self.inches = 10                        # 10 means nothing is near
+        self.listening = set()                  # ports that send us their readings
+        self.turning = None                     # the task that turns the motors
 
     # ---- what the tests can do to it ----
 
@@ -52,7 +61,56 @@ class FakeHub:
         """Lose the Bluetooth connection without warning."""
         self.client.loop.call_soon_threadsafe(self.client.drop)
 
+    def set_distance(self, inches):
+        """Put something in front of the distance sensor."""
+        self.inches = inches
+        for port, part in self.plugged_in.items():
+            if part is DevTypes.VISION_SENSOR and port in self.listening:
+                self.say_value(port)
+
     # ---- how it answers ----
+
+    def say_value(self, port):
+        if port in self.angles:
+            self.say(0x45, port, *int(self.angles[port]).to_bytes(4, "little", signed=True))
+        else:  # colour, whole inches, unused, fraction
+            self.say(0x45, port, 0xFF, self.inches, 0x00, 0x00)
+
+    def report(self, port, state):
+        if self.joined_reports:
+            self.say(0x82, 0x32, 0x0A, port, state)  # the light first, then this port
+        else:
+            self.say(0x82, port, state)
+
+    async def turn_motors(self, degrees, speed_a, speed_b):
+        """Turn motors A and B, reporting as a real hub does."""
+        self.report(0x10, 0x01)  # started
+        start = dict(self.angles)
+        began = asyncio.get_running_loop().time()
+        done = 0
+        while done < degrees:
+            await asyncio.sleep(0.005)
+            if self.stuck:
+                continue
+            done = min(degrees, (asyncio.get_running_loop().time() - began) * self.degrees_per_second)
+            for port, speed in ((0x00, speed_a), (0x01, speed_b)):
+                self.angles[port] = start[port] + (done if speed > 0 else -done)
+                if port in self.listening:
+                    self.say_value(port)
+        self.report(0x10, 0x0A)  # finished
+
+    def motor_command(self, data):
+        if self.turning:
+            self.turning.cancel()
+            self.turning = None
+        if data[5] == 0x0C:  # turn both motors by so many degrees
+            degrees = int.from_bytes(data[6:10], "little")
+            speeds = [n - 256 if n > 127 else n for n in data[10:12]]
+            self.turning = asyncio.ensure_future(self.turn_motors(degrees, *speeds))
+        else:                # brake
+            self.report(data[3], 0x0A)
+            if self.repeat_brake_report:
+                self.client.loop.call_later(self.repeat_brake_report, self.report, data[3], 0x0A)
 
     def handle(self, data):
         self.received.append(data)
@@ -65,8 +123,14 @@ class FakeHub:
         elif kind == 0x03:  # asked about a low battery alert
             self.say(0x03, data[3], 0x04, 0x00)
         elif kind == 0x41:  # asked to change a port's mode
+            if data[9]:
+                self.listening.add(data[3])
             self.say(0x47, *data[3:10])
-        elif kind == 0x81:  # told to do something
+        elif kind == 0x21:  # asked for one reading
+            self.say_value(data[3])
+        elif kind == 0x81 and data[3] == 0x10:
+            self.motor_command(data)
+        elif kind == 0x81:  # told to do something else, such as change the light
             self.say(0x82, data[3], 0x0A)
 
     def announce_parts(self):
