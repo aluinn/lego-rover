@@ -1,18 +1,21 @@
 /*
-  map.js: draws the rover and its path from above on a faint grid.
+  map.js: draws the rover and its path from above on a faint grid. The rover
+  itself comes from rover.js, and is the right size for the grid.
 
   It only draws what the server reports. It never works out a position itself.
-  At normal zoom, 1 cm in the real world is 4 pixels here. If the path gets too
+  At normal zoom, 1 cm in the real world is 5 pixels here. If the path gets too
   big for the panel, the map zooms out to fit.
 */
 
-const PIXELS_PER_CM = 4;
+const PIXELS_PER_CM = 5;
 const ROOM_AROUND = 20 * PIXELS_PER_CM; // space to leave around the path
+const NOSE = TURNS_AROUND * CM_PER_STUD * PIXELS_PER_CM; // from the turning point to the nose
 
 const mapBox = document.getElementById("map");
 const mapSvg = document.getElementById("map-svg");
 
 // The rover is drawn around 0,0 and facing up. Then we move and turn the group.
+// The arrow in front of its nose shows which way it faces.
 mapSvg.innerHTML = `
   <defs>
     <pattern id="grid" patternUnits="userSpaceOnUse"><path class="map-grid" fill="none"/></pattern>
@@ -21,18 +24,16 @@ mapSvg.innerHTML = `
   <path class="map-start" d="M0 -10V10M-10 0H10"/>
   <polyline class="map-path" id="map-path"/>
   <g id="map-rover">
-    <rect class="map-wheel" x="-29" y="-15" width="7" height="30"/>
-    <rect class="map-wheel" x="22" y="-15" width="7" height="30"/>
-    <rect class="map-body" x="-20" y="-28" width="40" height="56"/>
-    <path class="map-heading" d="M0 -28V-46M-5 -40 0 -46 5 -40" fill="none"/>
-    <circle class="map-light" id="map-light" r="5"/>
+    <path class="map-heading" d="M0 ${-NOSE - 5}v-14m-5 5 5 -5 5 5" fill="none"/>
+    <g transform="scale(${CM_PER_STUD * PIXELS_PER_CM})">${ROVER_FROM_ABOVE}</g>
   </g>`;
 
 const mapGrid = document.getElementById("grid");
 const mapBackground = document.getElementById("map-background");
 const mapPath = document.getElementById("map-path");
 const mapRover = document.getElementById("map-rover");
-const mapLight = document.getElementById("map-light");
+const mapLight = mapRover.querySelector(".rover-light");
+const mapPicture = document.getElementById("map-picture");
 const mapPose = document.getElementById("map-pose");
 const mapScale = document.getElementById("map-scale");
 const mapWarning = document.getElementById("map-warning");
@@ -85,6 +86,10 @@ new ResizeObserver(fitMap).observe(mapBox);
 function drawMap(status) {
   const connected = status.connection === "connected";
   mapRover.style.display = connected ? "" : "none";
+  // Until there is something to map, show what the finished rover looks like.
+  // The picture is not to scale, so the scale is hidden with it.
+  mapPicture.hidden = connected || status.path.length > 1;
+  mapScale.hidden = mapWarning.hidden = !mapPicture.hidden;
   mapLight.classList.toggle("is-on", Boolean(status.light_on));
 
   const here = toMap(status.x, status.y);
