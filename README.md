@@ -17,8 +17,7 @@ There is also a simulator, so you can try it without the rover.
 | 5 | Our own mini model, trained from scratch | Yes | ☐ | ☐ |
 
 A box is only ticked after a person has tried that phase and said it works.
-The automated tests use a fake hub and a pretend Claude API, so they cannot show that real
-hardware works, or how well Claude drives.
+The automated tests use a fake hub, so they cannot show that real hardware works.
 
 ## Set it up (once)
 
@@ -31,31 +30,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Add the mini model (recommended)
-
-Our own tiny language model follows your typed instructions, free and offline. It is the one the page
-uses unless you choose Claude. It needs PyTorch, which takes about 700 MB of disk space:
-
-```bash
-pip install -r requirements-mini.txt
-```
-
-### Add your API key (optional, for Claude only)
-
-You only need a key if you choose **Claude** on the page or run `evaluate.py --claude`.
-
-1. Make a key at [platform.claude.com](https://platform.claude.com), under API keys. Each
-   instruction costs a little money, charged to that account.
-2. Make your own `.env` file and open it:
-
-   ```bash
-   cp -n .env.example .env
-   open -e .env
-   ```
-
-3. Paste the key straight after `ANTHROPIC_API_KEY=`, with no spaces or quotes, and save.
-
-Git ignores `.env`. The key is only ever sent to Anthropic: never to the page, the logs or the terminal.
+This includes PyTorch, which runs our language model and takes about 700 MB of disk space. The trained
+model is already in this folder. Nothing needs an account or a key.
 
 ## Use it
 
@@ -85,61 +61,44 @@ On the real rover, one press goes *about* that far until you calibrate.
 
 Press **Connect**, type something like `go forward 30 cm, then turn right`, and press Enter.
 
-Next to **Send**, choose which model follows it:
+Our own mini language model follows it. It runs on this Mac, so it is free, works offline, and nothing
+you type is sent anywhere.
 
-| | Mini | Claude |
-| --- | --- | --- |
-| Needs | PyTorch | An API key. Each instruction costs a little |
-| What you type | Stays on this Mac | Goes to Anthropic, with the rover's readings and results |
-| How it plans | Every move at once, before anything happens | One move at a time, after seeing what happened |
-| If you say No, or a move is cut short | Drops the rest of its plan | Is told, and can ask what you want |
-| If it asks a question | Type the whole instruction again. It remembers nothing | Type just the answer |
-| Reads the distance sensor | No | Yes, if one is attached |
-
-Neither model touches the motors. They can only ask for moves such as `forward(30)`, and Python checks
-each one and makes it. The command log shows every step. With Mini, "plan" is exactly what the model
-wrote: `f30 r90` means forward 30 cm, then right 90 degrees.
+The model never touches the motors. It writes a plan, such as `f30 r90`, which means forward 30 cm, then
+right 90 degrees. Python checks the whole plan, then makes the moves one at a time. The command log shows
+the plan, each move, and what really happened.
 
 - **Approve each move** asks you before anything moves. It is on for the real rover and off for the
   simulator each time you switch.
-- **STOP** also cancels the rest of the plan, even while the model is thinking or loading.
-- Claude remembers the conversation until you press STOP, reset the path, reconnect, change model or
-  something goes wrong.
-- The rover's own check for things in its way still works with either model, if the sensor is attached.
-
-To use another Claude model, put its name in `config.json`, then restart. If you have not
-calibrated yet, make the file yourself with just this in it:
-
-```json
-{"model": "claude-sonnet-5-6"}
-```
+- **STOP** also cancels the rest of the plan, even while the model is loading.
+- **It plans everything first.** If you say No, or a move is refused or cut short, the rest is dropped.
+- **It remembers nothing.** If it asks "How far should I go?", type the whole instruction again.
+- **It reads up to 120 letters,** and only understands rover instructions.
+- **It cannot use the distance sensor.** Python still does, to stop the rover getting too close to things.
 
 ### Run the experiment
 
 `evaluate.py` gives the same instructions to different drivers, several times each, and saves every
 try. It only drives the simulator.
 
-| Driver | What it is | Cost |
-| --- | --- | --- |
-| Our mini model | A tiny language model trained from scratch on this Mac | Free |
-| Keyword baseline | A simple keyword matcher, with no learning at all | Free |
-| Claude | A very large language model, over the internet | Charged to your Anthropic account |
+| Driver | What it is |
+| --- | --- |
+| Our mini model | A tiny language model trained from scratch on this Mac |
+| Keyword baseline | A simple keyword matcher, with no learning at all |
 
 ```bash
 python evaluate.py
 ```
 
-That runs the two free ones on the 20 main instructions. Useful extras:
+That tries the 20 main instructions. Useful extras:
 
 ```bash
 python evaluate.py --extra
-python evaluate.py --claude --only 6 --repeats 1
-python evaluate.py --claude
+python evaluate.py --only 6 --repeats 1
 ```
 
-The first uses the 40 extra instructions in `instructions_extra.json`. The second is a cheap way to
-check that your key works. The third runs all three drivers, and asks before it spends anything.
-Ctrl+C stops it early and keeps what is done.
+The first uses the 40 extra instructions in `instructions_extra.json`. The second tries just one
+instruction, once. Ctrl+C stops it early and keeps what is done.
 
 To see the results, run `python app.py` and press **Results** on the page. Open any instruction to
 read exactly what was asked, what the rover did and what the model said.
@@ -154,13 +113,11 @@ read exactly what was asked, what the rover did and what the model said.
 | Ambiguous | 4 | 8 | It stays still, and the reply asks a question |
 | Impossible | 4 | 8 | It stays still, and the reply says it can't |
 
-If Claude cannot be reached, that try is saved as an error and not scored.
-
 **What it cannot tell you:**
 
 - The last two rows look for a question mark or words such as "can't", so read the replies as well.
 - The simulator moves exactly as told. This tests understanding, not real driving.
-- Claude helped write the instructions, and also the word lists that the mini model's training sentences
+- Claude, an AI, helped write the instructions, and also the word lists that the mini model's training sentences
   are made from. No test wording may be used for training, and a test checks that. But people who have seen
   neither will word things in other ways, so a fairer test would use instructions written by them.
 - This is a small test. Small differences may be luck.
@@ -168,10 +125,10 @@ If Claude cannot be reached, that try is saved as an error and not scored.
 
 **Results so far**, in the simulator on 24 December 2026, with 3 tries of each instruction:
 
-| Test set | Our mini model | Keyword baseline | Claude |
-| --- | --- | --- | --- |
-| Main (20) | 60 of 60 tries | 24 of 60 | Not run yet |
-| Extra (40) | 105 of 120 tries | 48 of 120 | Not run yet |
+| Test set | Our mini model | Keyword baseline |
+| --- | --- | --- |
+| Main (20) | 60 of 60 tries | 24 of 60 |
+| Extra (40) | 105 of 120 tries | 48 of 120 |
 
 The mini model's repeated tries always match, so that is really 20 of 20 and 35 of 40 instructions.
 
@@ -197,13 +154,12 @@ Raw results are in `results/simulator/`, one CSV file for each run. Real-rover r
 
 It is a small transformer, the same kind of machine as a large language model, with 830,513 adjustable
 numbers. It reads an instruction one letter at a time, then writes a plan in a tiny code: `f30 r90` means
-forward 30 cm, then right 90 degrees. Python turns the plan into moves, with the same approvals, limits and
-STOP as Claude's.
+forward 30 cm, then right 90 degrees. Python checks the plan and makes the moves.
 
 It is ready in the instruction box on the page. You can also type to it in the terminal, with a simulated rover:
 
 ```bash
-python mini_pilot.py
+python pilot.py
 ```
 
 To see some of the sentences it learned from, or to train it again:
@@ -230,7 +186,7 @@ There are three short test drives, and each one asks what you saw:
 3. **Turn:** it tries to turn right by half a turn. Which way did it go, and how far?
 
 Then press **Save**. The settings go in `config.json`, which stays on your Mac. Delete that file to
-start again, or change `speed` in it (percent, 40 at most). It also holds the `model` setting.
+start again, or change `speed` in it (percent, 40 at most).
 
 ### The map
 
@@ -249,7 +205,7 @@ These rules are in Python, in `safety.py`, so nothing on the page can get round 
 
 - **Limits for each move:** 50 cm, 180° and 40% speed. Anything else is refused, and nothing moves.
 - **The language model gets at most 10 moves for each instruction,** and every one goes through the
-  same checks as the buttons. It is told the limits, but the limits do not depend on it obeying.
+  same checks as the buttons. The limits do not depend on the model obeying them.
 - **Every move has a time limit,** from 2 to 12 seconds depending on its size.
 - **Only one thing can drive at a time.**
 - **With the distance sensor attached,** the rover will not go forward if something is nearer than
@@ -283,14 +239,14 @@ The page explains the common problems. Some it cannot show:
   because your terminal app has no Bluetooth permission. Open System Settings, Privacy & Security,
   Bluetooth, and turn on your terminal app. Then quit that app, open it again, and retry.
 - **`No module named flask`**: run `source .venv/bin/activate` first.
-- **`No module named anthropic`** or **`dotenv`**: run `pip install -r requirements.txt` again.
+- **The mini model needs PyTorch**: run `pip install -r requirements.txt` again.
 - **The rover goes the wrong way or the wrong distance**: calibrate it again.
 - **It says the wheels may be stuck:** check for something caught in them, and check the battery.
 - **`Port 17101 is already in use`**: the page is already running in another terminal window.
 
 ## Run the tests
 
-They need no rover, Bluetooth or API key. Without PyTorch, the mini model's own tests are skipped.
+They need no rover or Bluetooth. Without PyTorch, the mini model's own tests are skipped.
 
 ```bash
 python -m pytest
@@ -303,28 +259,27 @@ python -m pytest
 | `app.py` | Starts the server and decides which rover and which page is in charge |
 | `rover.py` | The real rover |
 | `sim.py` | The simulated rover, with the same methods |
-| `pilot.py` | Claude: its tools, its instructions, and the loop that runs one call at a time |
+| `pilot.py` | Checks the language model's plan, then drives it one move at a time |
 | `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
 | `evaluate.py` | The experiment: runs every instruction and saves the results |
 | `instructions.json` | The 20 main instructions, each with its expected outcome |
 | `instructions_extra.json` | 40 more, in other words |
 | `scoring.py` | Decides whether the rover did what was asked |
-| `baseline.py` | The keyword matcher that the models are compared with |
+| `baseline.py` | The keyword matcher that our model is compared with |
 | `mini_data.py` | Makes the sentences the mini model learns from |
 | `mini_model.py` | The mini model itself |
 | `mini_train.py` | Trains it |
-| `mini_pilot.py` | Lets it drive, through the same checks as Claude |
 | `mini_closeness.py` | Checks how close the tests are to the training sentences |
 | `mini_model.pt` | The trained model |
 | `results.py` | Reads the saved results and counts them for the page |
 | `results/` | The raw results |
 | `calibration.py` | Works out your rover's settings from the test drives |
-| `config.py` | Reads and saves `config.json`, and reads your API key |
+| `config.py` | Reads and saves `config.json` |
 | `history.py` | Writes the log files |
 | `hub_link.py` | The Bluetooth connection |
 | `help_text.py` | Plain-English help when connecting or the language model fails |
 | `static/` | The page: HTML, CSS, JavaScript and fonts |
-| `tests/` | The tests, including a fake hub and a pretend Claude API |
+| `tests/` | The tests, including a fake hub |
 
 ## Notes
 
@@ -338,9 +293,6 @@ AttributeError: module 'bleak' has no attribute 'discover'
 
 So pylgbst still handles the hub, motors, light and sensors, and `hub_link.py` replaces only the
 Bluetooth part. It also adds time limits and notices dropped connections, which the original does not.
-
-**Only one model acts.** Claude can hand a request it declines to another model. That is left off
-here, because the experiment has to know exactly which model drove the rover. The log file records it.
 
 **Fonts:** Newsreader, Geist and Geist Mono are used under the SIL Open Font License. The licences
 are in `static/fonts/`.
