@@ -11,17 +11,13 @@ from pathlib import Path
 
 FOLDER = Path(__file__).parent / "results"
 MODES = ("simulator", "real")
-RESULTS = ("pass", "fail", "error")
-DRIVERS = ("claude", "mini", "baseline")
+RESULTS = ("pass", "fail")
+DRIVERS = ("mini", "baseline")
 
 
 def _count(lines):
-    """How many passed, out of those that could be scored."""
-    return {
-        "passed": sum(line["result"] == "pass" for line in lines),
-        "scored": sum(line["result"] != "error" for line in lines),
-        "errors": sum(line["result"] == "error" for line in lines),
-    }
+    """How many tries passed, and how many there were."""
+    return {"passed": sum(line["result"] == "pass" for line in lines), "scored": len(lines)}
 
 
 def _by_driver(lines, drivers):
@@ -56,13 +52,8 @@ def read_run(path):
             "started": lines[0]["started"],
             "set": lines[0].get("set") or "main",  # the first file was saved before there were two sets
             "models": {line["driver"]: line["model"] for line in lines if line["model"]},
-            "effort": next((line["effort"] for line in lines if line["effort"]), None),
             "planned": int(lines[0]["planned"]),
             "done": len(lines),
-            "tokens": {
-                "input": sum(int(line["input_tokens"]) for line in lines),
-                "output": sum(int(line["output_tokens"]) for line in lines),
-            },
             "totals": _by_driver(lines, drivers),
             "groups": {name: _by_driver(some, drivers) for name, some in groups.items()},
             "instructions": [instructions[number] for number in sorted(instructions)],
