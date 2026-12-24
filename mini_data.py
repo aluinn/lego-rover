@@ -8,8 +8,9 @@ Each example is a sentence and the right answer, written in a tiny code:
     reverse                             ->  ?far        (ask how far)
     pick up the cup                     ->  !do         (say it can't)
 
-Ordinary code builds every sentence from lists of words, so the answers are always
-right, anyone can make the same data again, and no other AI wrote any of it.
+Ordinary code builds every sentence from lists of words, so each answer follows fixed
+rules and anyone can make the same data again. Claude, an AI, helped write these word
+lists and rules, and also the test instructions. Say so if you publish any results.
 
 Fair testing: the test instructions may never be used for training. A sentence is
 thrown away if it matches a test instruction, even with different numbers, different
