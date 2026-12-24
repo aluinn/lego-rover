@@ -1,0 +1,5 @@
+# Everything Phase 1 needs. Install with:  pip install -r requirements.txt
+flask==3.1.3      # the web server: small, well known, and easy to read
+pylgbst==1.3.0    # speaks the LEGO hub's language
+bleak==3.1.0      # Bluetooth on macOS
+pytest==9.2.0     # runs the tests
