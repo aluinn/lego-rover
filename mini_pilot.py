@@ -2,28 +2,34 @@
 mini_pilot.py: lets our own mini model drive the rover.
 
 The model writes a plan in the tiny code from mini_data.py. This file turns the
-plan into calls to the same Rover methods that Claude uses, with the same limits.
+plan into calls to the same Rover methods that Claude uses. Each move then goes
+through the same code as Claude's, in pilot.py: approval, limits, STOP and the log.
 
 Two differences from Claude. The mini model plans every move at once, before
-anything happens, so it cannot react to a move that is cut short. And it does not
-write its own replies: it picks one of the six below.
+anything happens. So if one move is refused or cut short, the rest of the plan is
+dropped, because it no longer makes sense. And the model does not write its own
+replies or remember the last instruction: it picks one of the six replies below.
 
 To type to the model yourself, using a simulated rover:  python mini_pilot.py
 """
 
 import re
 
+from mini_data import LONGEST_SENTENCE
+from pilot import Cancelled, Pilot
 from safety import MAX_MOVES, MoveRefused, check_cm, check_degrees
 
 REPLIES = {
-    "?far": "How far should I go?",
-    "?way": "Which way should I turn?",
+    "?far": "How far should I go? Please type the whole instruction again.",
+    "?way": "Which way should I turn? Please type the whole instruction again.",
     "?what": "What would you like me to do?",
     "!do": "I can't do that.",
     "!limit": f"I can't do that. It needs more than {MAX_MOVES} moves.",
     "!sensor": "I can't do that. I have no sensor to tell me when.",
 }
 MUDDLED = "Sorry, I got muddled."  # the model wrote something that is not a plan
+TOO_LONG = f"I can't do that. I can only read {LONGEST_SENTENCE} letters at a time."
+CUT_SHORT = "I stopped there and dropped the rest of the plan."
 
 
 class NoMiniModel(Exception):
@@ -54,26 +60,51 @@ def read_plan(code):
     return plan or None
 
 
-def follow(text, rover, model):
-    """Carry out an instruction. Returns a reply, and the calls the model asked for."""
-    code = model.write(text)
-    if code in REPLIES:
-        return REPLIES[code], []
-    plan = read_plan(code)
-    if plan is None:
-        return MUDDLED, []
-    calls = [f"{name}({amount:g})" for name, amount in plan]
-    try:
-        # Check the whole plan first, so a bad one never starts.
-        if len(plan) > MAX_MOVES:
-            raise MoveRefused(f"That is more than {MAX_MOVES} moves.")
+class MiniPilot(Pilot):
+    """Drives one rover with the mini model."""
+
+    NOT_APPROVED = "Not approved, so nothing moved."
+
+    def follow(self, instruction, client, model, tell, may_move, cancelled):
+        """
+        Carry out one instruction. Returns the reply.
+
+        This is used exactly like Pilot.follow. Here, client is the mini model
+        itself, and model is its name.
+        """
+        self._moves = 0
+
+        def say(reply, **details):
+            tell("model", reply, model=model, **details)
+            return reply
+
+        if len(instruction) > LONGEST_SENTENCE:  # it never learned to read more
+            return say(TOO_LONG)
+        code = client.write(instruction)
+        if cancelled():
+            raise Cancelled()
+        if code in REPLIES:
+            return say(REPLIES[code], wrote=code)
+        plan = read_plan(code)
+        if plan is None:
+            return say(MUDDLED, wrote=code)
+
+        tell("plan", code, model=model, calls=[f"{name}({amount:g})" for name, amount in plan])
+        try:
+            # Check the whole plan first, so a bad one never starts.
+            if len(plan) > MAX_MOVES:
+                raise MoveRefused(f"That is more than {MAX_MOVES} moves.")
+            for name, amount in plan:
+                check_degrees(amount) if name == "turn" else check_cm(amount)
+        except MoveRefused as error:
+            return say(f"I can't do that. {error}")
+
         for name, amount in plan:
-            check_degrees(amount) if name == "turn" else check_cm(amount)
-        for name, amount in plan:
-            getattr(rover, name)(amount)
-    except MoveRefused as error:
-        return f"I can't do that. {error}", calls
-    return "Done.", calls
+            inputs = {"degrees" if name == "turn" else "cm": amount}
+            _, failed = self._use(name, inputs, tell, may_move, cancelled)
+            if failed:
+                return say(CUT_SHORT)
+        return say("Done.")
 
 
 def chat():
@@ -89,7 +120,10 @@ def chat():
         rover = WatchedRover()
         rover.connect()
         print(f"Model wrote: {model.write(text)}")
-        reply, _ = follow(text, rover, model)
+        reply = MiniPilot(rover).follow(
+            text, model, about["name"], tell=lambda kind, words, **details: None,
+            may_move=lambda command, words: True, cancelled=lambda: False,
+        )
         print(f"Rover did:   {as_text(add_up(rover.did)) or 'nothing'}")
         print(f"Reply:       {reply}")
 

@@ -112,14 +112,14 @@ class PilotError(Exception):
 
 
 class NoKey(Exception):
-    """There is no API key, so the language model cannot be used."""
+    """There is no API key, so Claude cannot be used."""
 
 
 def make_client():
     """Connect to Claude with your API key."""
     key = config.api_key()
     if key is None:
-        raise NoKey("The language model needs an API key.")
+        raise NoKey("Claude needs an API key.")
     if not key.isascii() or not key.isprintable() or " " in key:
         # Check here, because an error message further on could contain the key.
         raise NoKey("That does not look like an API key. Copy and paste it again.")
@@ -127,7 +127,14 @@ def make_client():
 
 
 class Pilot:
-    """One rover, and the conversation with the model that drives it."""
+    """
+    One rover, and the conversation with the model that drives it.
+
+    This one is for Claude. MiniPilot in mini_pilot.py is for our own model, and
+    shares _use and _move, so both have the same approvals, limits and STOP.
+    """
+
+    NOT_APPROVED = "Not approved by the person, so nothing moved. Ask what they would like instead."
 
     def __init__(self, rover):
         self.rover = rover
@@ -267,7 +274,7 @@ class Pilot:
         if not may_move(command, _in_words(name, value)):
             if cancelled():
                 raise Cancelled()
-            return "Not approved by the person, so nothing moved. Ask what they would like instead.", True
+            return self.NOT_APPROVED, True
 
         move = getattr(self.rover, name)
         result = move(value, still_wanted=lambda: not cancelled())
