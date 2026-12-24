@@ -12,11 +12,12 @@ There is also a simulator, so you can try it without the rover.
 | --- | --- | --- | --- | --- |
 | 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
 | 2 | Driving, live distance, the map, calibration | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
-| 3 | The language model | Not yet | ☐ | ☐ |
+| 3 | The language model | Yes | ☐ | ☐ |
 | 4 | The experiment and its results | Not yet | ☐ | ☐ |
 
 A box is only ticked after a person has tried that phase and said it works.
-The automated tests use a fake hub, so they cannot show that real hardware works.
+The automated tests use a fake hub and a pretend Claude API, so they cannot show that real
+hardware works, or how well the real model drives.
 
 ## Set it up (once)
 
@@ -29,7 +30,22 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-No API key is needed until Phase 3.
+### Add your API key (for the language model only)
+
+Everything except the instruction box works without a key.
+
+1. Make a key at [platform.claude.com](https://platform.claude.com), under API keys. Each
+   instruction costs a little money, charged to that account.
+2. Make your own `.env` file and open it:
+
+   ```bash
+   cp -n .env.example .env
+   open -e .env
+   ```
+
+3. Paste the key straight after `ANTHROPIC_API_KEY=`, with no spaces or quotes, and save.
+
+Git ignores `.env`. The key is only ever sent to Anthropic: never to the page, the logs or the terminal.
 
 ## Use it
 
@@ -55,6 +71,28 @@ while you are typing. One press goes 50 cm or turns 180° at most, then you pres
 
 On the real rover, one press goes *about* that far until you calibrate.
 
+### Give it an instruction
+
+Press **Connect**, type something like `go forward 30 cm, then turn right`, and press Enter.
+
+The model never touches the motors. It can only ask for `forward`, `backward`, `turn`, `stop`,
+`read_distance` or `status`, one at a time, and Python tells it what really happened before it asks
+for the next. The command log shows every step.
+
+- **Approve each move** asks you before anything moves. It is on for the real rover and off for the
+  simulator each time you switch. "No" tells the model you refused, so it can ask what you want.
+- **STOP** also cancels the rest of the plan, even while the model is thinking.
+- If the model asks a question, type your answer and send it. It remembers the conversation until
+  you press STOP, reset the path, reconnect or something goes wrong.
+- What you type is sent to Anthropic, along with the rover's readings and results.
+
+To use another Claude model, put its name in `config.json`, then restart. If you have not
+calibrated yet, make the file yourself with just this in it:
+
+```json
+{"model": "claude-sonnet-5-6"}
+```
+
 ### Calibrate the real rover (once)
 
 You need clear floor and a tape measure. Press **Calibrate first** above the arrow buttons.
@@ -65,7 +103,7 @@ There are three short test drives, and each one asks what you saw:
 3. **Turn:** it tries to turn right by half a turn. Which way did it go, and how far?
 
 Then press **Save**. The settings go in `config.json`, which stays on your Mac. Delete that file to
-start again, or change `speed` in it (percent, 40 at most).
+start again, or change `speed` in it (percent, 40 at most). It also holds the `model` setting.
 
 ### The map
 
@@ -83,13 +121,16 @@ Each line says whether it was the simulator or the real rover.
 These rules are in Python, in `safety.py`, so nothing on the page can get round them:
 
 - **Limits for each move:** 50 cm, 180° and 40% speed. Anything else is refused, and nothing moves.
+- **The language model gets at most 10 moves for each instruction,** and every one goes through the
+  same checks as the buttons. It is told the limits, but the limits do not depend on it obeying.
 - **Every move has a time limit,** from 2 to 12 seconds depending on its size.
 - **Only one thing can drive at a time.**
 - **With the distance sensor attached,** the rover will not go forward if something is nearer than
   10 cm, and it stops if something gets that near during a move. This assumes the sensor points
   forward.
 - **While you hold a button,** the rover stops if the page is silent for one second.
-- **STOP** is always on screen. It never waits for anything else to finish.
+- **STOP** is always on screen. It never waits for anything else to finish, and it cancels the rest
+  of the language model's plan. So does closing the page, or any error.
 - The motors are told to stop when you connect, when you disconnect, on Ctrl+C, when the
   terminal window closes, when the page closes, when the page goes quiet for 3 seconds, and after any error.
 - If Bluetooth drops, STOP cannot reach the rover. The page says so, and the warning stays until
@@ -115,6 +156,7 @@ The page explains the common problems. Some it cannot show:
   because your terminal app has no Bluetooth permission. Open System Settings, Privacy & Security,
   Bluetooth, and turn on your terminal app. Then quit that app, open it again, and retry.
 - **`No module named flask`**: run `source .venv/bin/activate` first.
+- **`No module named anthropic`** or **`dotenv`**: run `pip install -r requirements.txt` again.
 - **The rover goes the wrong way or the wrong distance**: calibrate it again.
 - **It says the wheels may be stuck:** check for something caught in them, and check the battery.
 - **`Port 17101 is already in use`**: the page is already running in another terminal window.
@@ -134,16 +176,17 @@ python -m pytest
 | `app.py` | Starts the server and decides which rover and which page is in charge |
 | `rover.py` | The real rover |
 | `sim.py` | The simulated rover, with the same methods |
+| `pilot.py` | The language model: its tools, its instructions, and the loop that runs one call at a time |
 | `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
 | `calibration.py` | Works out your rover's settings from the test drives |
-| `config.py` | Reads and saves `config.json` |
+| `config.py` | Reads and saves `config.json`, and reads your API key |
 | `history.py` | Writes the log files |
 | `hub_link.py` | The Bluetooth connection |
-| `help_text.py` | Plain-English help when connecting fails |
+| `help_text.py` | Plain-English help when connecting or the language model fails |
 | `static/` | The page: HTML, CSS, JavaScript and fonts |
-| `tests/` | The tests, including a fake hub |
+| `tests/` | The tests, including a fake hub and a pretend Claude API |
 
-`pilot.py` and `evaluate.py` arrive in later phases.
+`evaluate.py` and `instructions.json` arrive in Phase 4.
 
 ## Notes
 
@@ -157,6 +200,9 @@ AttributeError: module 'bleak' has no attribute 'discover'
 
 So pylgbst still handles the hub, motors, light and sensors, and `hub_link.py` replaces only the
 Bluetooth part. It also adds time limits and notices dropped connections, which the original does not.
+
+**Only one model acts.** Claude can hand a request it declines to another model. That is left off
+here, because the experiment has to know exactly which model drove the rover. The log file records it.
 
 **Fonts:** Newsreader, Geist and Geist Mono are used under the SIL Open Font License. The licences
 are in `static/fonts/`.
