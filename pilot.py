@@ -119,7 +119,7 @@ class Pilot:
         if plan is None:
             return say(MUDDLED, wrote=code)
 
-        tell("plan", code, model=name, calls=[as_command(*move) for move in plan])
+        tell("plan", code, model=name, calls=[as_command(*move) for move in plan], moves=plan)
         try:
             check_plan(plan)  # all of it, so a bad plan never starts
         except MoveRefused as error:
@@ -140,8 +140,8 @@ class Pilot:
         allowed = may_move(command, in_words(method, amount))
         if cancelled():  # STOP was pressed while the move waited for an answer
             raise Cancelled()
-        text, finished = self._drive(method, amount, cancelled) if allowed else (NOT_APPROVED, False)
-        tell("result", text, failed=not finished)
+        text, finished, tried = self._drive(method, amount, cancelled) if allowed else (NOT_APPROVED, False, False)
+        tell("result", text, failed=not finished, tried=tried)
 
         if cancelled():
             raise Cancelled()
@@ -150,14 +150,14 @@ class Pilot:
         return finished
 
     def _drive(self, method, amount, cancelled):
-        """Make one move. Returns what really happened, and True if it did all of it."""
+        """Make one move. Returns what happened, whether it did all of it, and whether it tried."""
         try:
             result = getattr(self.rover, method)(amount, still_wanted=lambda: not cancelled())
         except MoveRefused as error:  # such as something in the way
-            return f"{error} Nothing moved.", False
+            return f"{error} Nothing moved.", False, False
         if result.danger:
             raise PilotError(f"{result.message}. Switch the hub off if it is still moving.")
-        return f"{result.message}.", result.finished
+        return f"{result.message}.", result.finished, True
 
 
 def chat():
