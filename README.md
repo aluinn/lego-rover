@@ -14,6 +14,7 @@ There is also a simulator, so you can try it without the rover.
 | 2 | Driving, live distance, the map, calibration | Yes | ☐ | ☐ |
 | 3 | The language model | Yes | ☐ | ☐ |
 | 4 | The experiment and its results | Yes | ☐ | Simulator only |
+| 5 | Our own mini model, trained from scratch | Yes | ☐ | Simulator only |
 
 A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub and a pretend Claude API, so they cannot show that real
@@ -154,11 +155,60 @@ If Claude cannot be reached, that try is saved as an error and not scored.
 - This is a small test. Small differences may be luck.
 - The baseline and the mini model give the same answer every time, so repeating them adds no certainty.
 
-**Results so far.** The keyword baseline passed 24 of 60 tries (8 of the 20 instructions, the same
-ones each time). The language model has not been run yet, and nothing has been measured on the real rover.
+**Results so far**, in the simulator on 24 December 2026, with 3 tries of each instruction:
+
+| Test set | Our mini model | Keyword baseline | Claude |
+| --- | --- | --- | --- |
+| Main (20) | 60 of 60 tries | 24 of 60 | Not run yet |
+| Extra (40) | 105 of 120 tries | 48 of 120 | Not run yet |
+
+The mini model's repeated tries always match, so that is really 20 of 20 and 35 of 40 instructions.
+
+**Do not read the 60 out of 60 as "it understands English".** 16 of the 20 main instructions and
+28 of the 40 extra ones are only one word away from a sentence it was taught, although none was taught
+exactly. `python mini_closeness.py` lists them. It passed 42 of those 44, and 13 of the other 16. The
+five it failed:
+
+| Instruction | What the mini model did |
+| --- | --- |
+| go back and forth twice, 10 cm each way | Said it needs too many moves |
+| wiggle: 20 degrees left, 40 degrees right, 20 degrees left | Added an extra right turn at the end |
+| keep going | Said it can't, instead of asking |
+| turn it a few degrees | Said it can't, instead of asking |
+| play some music | Asked what to do, instead of saying it can't |
+
+Nothing has been measured on the real rover.
 
 Raw results are in `results/simulator/`, one CSV file for each run. Real-rover results would go in
 `results/real/`. The page never mixes the two, and refuses a file that is in the wrong folder.
+
+### The mini model
+
+It is a small transformer, the same kind of machine as a large language model, with 830,513 adjustable
+numbers. It reads an instruction one letter at a time, then writes a plan in a tiny code: `f30 r90` means
+forward 30 cm, then right 90 degrees. Python turns the plan into moves, with the same limits as everything else.
+
+To type to it yourself, with a simulated rover:
+
+```bash
+python mini_pilot.py
+```
+
+To see some of the sentences it learned from, or to train it again:
+
+```bash
+python mini_data.py
+python mini_train.py
+```
+
+Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces `mini_model.pt`.
+At the end it got 98% of its exam right. The exam uses new sentences made in the same way as the lessons,
+so it is easier than the experiment.
+
+For now it only drives in `evaluate.py` and `mini_pilot.py`. The instruction box on the page still uses Claude.
+
+**Keep the test fair.** If you change the training because of a mistake in the experiment, that test set is
+no longer unseen. Write new instructions before you score it again.
 
 ### Calibrate the real rover (once)
 
@@ -254,6 +304,7 @@ python -m pytest
 | `mini_model.py` | The mini model itself |
 | `mini_train.py` | Trains it |
 | `mini_pilot.py` | Lets it drive, within the same limits |
+| `mini_closeness.py` | Checks how close the tests are to the training sentences |
 | `mini_model.pt` | The trained model |
 | `results.py` | Reads the saved results and counts them for the page |
 | `results/` | The raw results |
