@@ -169,6 +169,11 @@
               placeholder="go forward 30 cm, then turn right"></textarea>
             <div class="instruction-row" id="send-row">
               <label class="check"><input type="checkbox" id="approve-moves"><span>Approve each move</span></label>
+              <!-- Buttons, not a menu, for the same reason as the rover switch above. -->
+              <div class="switch" id="driver-switch" role="group" aria-label="Which model to use">
+                <button type="button" data-driver="mini" aria-pressed="true" title="Our own model. Free, and runs on this Mac.">Mini</button>
+                <button type="button" data-driver="claude" aria-pressed="false" title="Needs an API key. Sends what you type to Anthropic.">Claude</button>
+              </div>
               <button type="button" class="button" id="send" disabled>Send</button>
             </div>
             <!-- Shown instead of the row above while a move waits for you. "No" is

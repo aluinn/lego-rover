@@ -280,11 +280,14 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .instruction-row[hidden] { display: none; }
 .check { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
 .check input {
-  appearance: none; width: 14px; height: 14px; margin: 0; padding: 2px; cursor: inherit;
+  appearance: none; flex: none; width: 14px; height: 14px; margin: 0; padding: 2px; cursor: inherit;
   border: 1px solid var(--muted); background: transparent content-box;
 }
 .check input:checked { border-color: var(--accent); background-color: var(--accent); }
 .check:has(input:checked) { color: var(--paper); }
+#send-row { gap: 12px; }
+#send-row .check { margin-right: auto; }
+#driver-switch button { padding: 0 10px; }
 #question-row { gap: 8px; }
 .question { flex: 1; min-width: 0; font: 400 12px/16px var(--mono); }
 .question span { display: block; }
@@ -305,7 +308,7 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .entry p:first-child { color: var(--muted); }
 .entry p + p { margin-top: 4px; white-space: pre-wrap; }
 .entry.is-instruction { border-color: var(--muted); }
-.entry.is-model, .entry.is-command { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.entry.is-model, .entry.is-plan, .entry.is-command { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .entry.is-command p:nth-child(2) { color: var(--accent); }
 .entry .result { color: var(--muted); }
 .entry.is-error { border-color: var(--red); }
@@ -366,6 +369,8 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
   h1 { font-size: 34px; }
   .connect-bar, .switch { width: 100%; }
   .switch button { flex: 1; justify-content: center; height: 42px; }
+  #send-row { flex-wrap: wrap; }
+  #driver-switch { order: 1; }  /* goes under the tick box and Send */
   .buttons { width: 100%; }
   .buttons .button { flex: 1; height: 44px; padding: 0 8px; }
   .notice-body { grid-template-columns: minmax(0, 1fr); }

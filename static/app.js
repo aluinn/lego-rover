@@ -118,6 +118,11 @@ function answerQuestion(allowed) {
 $("approve").addEventListener("click", () => answerQuestion(true));
 $("refuse").addEventListener("click", () => answerQuestion(false));
 
+$("driver-switch").addEventListener("click", (event) => {
+  const driver = event.target.closest("button")?.dataset.driver;
+  if (driver && driver !== latest?.driver) press("/api/driver", { driver });
+});
+
 $("approve-moves").addEventListener("change", (event) => {
   press("/api/approve-moves", { on: event.target.checked });
 });
@@ -357,7 +362,7 @@ function showConnection({ mode, connection, doing, calibration, calibrated }) {
 
 function showInstruction(status) {
   if (!status) return;
-  const { connection, doing, calibration, question, moving, model, approve_moves } = status;
+  const { connection, doing, calibration, question, moving, driver, model, approve_moves } = status;
   const connected = connection === "connected";
   const following = doing === "your instruction";
   const waiting = following && Boolean(question);
@@ -367,6 +372,10 @@ function showInstruction(status) {
   $("instruction").disabled = !ready;
   $("send").disabled = !ready || !$("instruction").value.trim();
   $("approve-moves").checked = approve_moves;
+  for (const button of $("driver-switch").children) {
+    button.setAttribute("aria-pressed", button.dataset.driver === driver);
+    button.disabled = Boolean(doing);
+  }
 
   $("send-row").hidden = waiting;
   $("question-row").hidden = !waiting;
