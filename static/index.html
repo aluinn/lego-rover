@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0b0d">
+  <title>Rover control · Orion Cognition</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/Newsreader-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/map.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <!-- The Orion logo. Lines and stars are a little thicker than on the
+             website, so they stay visible at this small size. -->
+        <svg class="logo" viewBox="0 0 100 140" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-opacity="0.4" stroke-width="2.5">
+            <path d="M50 12 30 35M50 12 69 38M30 35 42 73M69 38 58 67M42 73 50 70M50 70 58 67M42 73 35 113M58 67 73 108"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="50" cy="12" r="4"/>
+            <circle cx="30" cy="35" r="5.4"/>
+            <circle cx="69" cy="38" r="4.5"/>
+            <circle cx="42" cy="73" r="4.5"/>
+            <circle cx="50" cy="70" r="4.5"/>
+            <circle cx="58" cy="67" r="4.4"/>
+            <circle cx="35" cy="113" r="4.4"/>
+          </g>
+          <circle class="logo-accent" cx="73" cy="108" r="6"/>
+        </svg>
+        <span>Orion Cognition</span>
+      </div>
+
+      <div class="header-status" role="status">
+        <span class="status is-on" id="mode-status"><i class="dot"></i><span>Simulator</span></span>
+        <span class="status" id="connection-status"><i class="dot"></i><span>Not connected</span></span>
+      </div>
+
+      <button type="button" class="stop" id="stop">STOP</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Physical AI</p>
+        <h1>Can a language model steer a LEGO rover?</h1>
+      </div>
+
+      <div class="connect-bar">
+        <fieldset class="switch" id="mode-switch">
+          <legend class="sr-only">Which rover to use</legend>
+          <label><input type="radio" name="mode" value="simulator" checked><span><i class="dot"></i>Simulator</span></label>
+          <label><input type="radio" name="mode" value="real"><span><i class="dot"></i>Real rover</span></label>
+        </fieldset>
+        <div class="buttons">
+          <button type="button" class="button" id="connect">Connect</button>
+          <button type="button" class="button" id="disconnect" disabled>Disconnect</button>
+          <button type="button" class="button" id="blink" disabled>Blink light</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Help and warnings appear here. app.js fills it in. -->
+    <section class="panel notice" id="notice" role="alert" hidden>
+      <div class="panel-head">
+        <span id="notice-kind"></span>
+        <button type="button" class="text-button" id="notice-close">Dismiss</button>
+      </div>
+      <div class="notice-body">
+        <div>
+          <h2 id="notice-title"></h2>
+          <p id="notice-reason"></p>
+          <p class="notice-detail" id="notice-detail"></p>
+          <button type="button" class="button" id="hub-is-off" hidden>The hub is off</button>
+        </div>
+        <ol id="notice-steps"></ol>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <figure class="panel map-panel">
+        <figcaption class="panel-head">
+          <span id="map-title">Map · from above</span>
+          <span class="panel-status is-muted">Not built yet</span>
+        </figcaption>
+        <div class="map" id="map">
+          <svg id="map-svg" role="img" aria-label="The rover at its starting point"></svg>
+          <span class="map-label map-label-top" id="map-pose"></span>
+          <span class="map-label map-label-bottom">1 square = 10 cm</span>
+        </div>
+      </figure>
+
+      <div class="side">
+        <section class="panel" aria-labelledby="instruction-title">
+          <div class="panel-head">
+            <span id="instruction-title">Instruction</span>
+            <span class="panel-status is-muted">Not built yet</span>
+          </div>
+          <div class="panel-body instruction">
+            <textarea id="instruction" rows="2" disabled aria-label="Instruction for the rover"
+              placeholder="go forward 30 cm, then turn right"></textarea>
+            <div class="instruction-row">
+              <label class="check"><input type="checkbox" disabled><span>Approve each move</span></label>
+              <button type="button" class="button" disabled>Send</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel log-panel" aria-labelledby="log-title">
+          <div class="panel-head">
+            <span id="log-title">Command log</span>
+            <span class="panel-status" id="log-status">Simulator</span>
+          </div>
+          <div class="log" id="log" role="log" tabindex="0" aria-labelledby="log-title">
+            <p class="log-empty" id="log-empty">Nothing yet. Press Connect to start.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="readouts">
+      <section class="panel" aria-labelledby="manual-title">
+        <div class="panel-head">
+          <span id="manual-title">Manual controls</span>
+          <span class="panel-status is-muted">Not built yet</span>
+        </div>
+        <div class="panel-body keys">
+          <button type="button" class="key key-up" disabled aria-label="Forward">↑</button>
+          <button type="button" class="key key-left" disabled aria-label="Turn left">←</button>
+          <button type="button" class="key key-down" disabled aria-label="Backward">↓</button>
+          <button type="button" class="key key-right" disabled aria-label="Turn right">→</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="battery-title">
+        <div class="panel-head">
+          <span id="battery-title">Battery</span>
+        </div>
+        <div class="panel-body reading">
+          <p class="value" id="battery-value">–</p>
+          <p class="caption" id="battery-caption"></p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="distance-title">
+        <div class="panel-head">
+          <span id="distance-title">Distance</span>
+          <span class="panel-status is-muted">Not built yet</span>
+        </div>
+        <div class="panel-body reading">
+          <p class="value" id="distance-value">–</p>
+          <p class="caption" id="distance-caption"></p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="devices-title">
+        <div class="panel-head">
+          <span id="devices-title">Attached devices</span>
+          <span class="panel-status" id="devices-status"></span>
+        </div>
+        <dl class="panel-body devices">
+          <div><dt>A</dt><dd id="device-A"></dd></div>
+          <div><dt>B</dt><dd id="device-B"></dd></div>
+          <div><dt>C</dt><dd id="device-C"></dd></div>
+          <div><dt>D</dt><dd id="device-D"></dd></div>
+        </dl>
+      </section>
+    </section>
+  </main>
+
+  <noscript><p class="noscript">This page needs JavaScript to talk to the rover.</p></noscript>
+</body>
+</html>
