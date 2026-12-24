@@ -15,7 +15,7 @@ from sim import SimRover
 class Flight:
     """A pilot, a fast simulator, and a record of everything that happened."""
 
-    def __init__(self, *replies, rover=None, slow=0, allow=lambda command: True):
+    def __init__(self, *replies, rover=None, slow=0, allow=lambda command, words: True):
         self.rover = rover or SimRover(cm_per_second=2000, degrees_per_second=20000)
         self.rover.connect()
         self.claude = FakeClaude(*replies, slow=slow)
@@ -110,7 +110,7 @@ def test_tools_that_do_not_move():
 ])
 def test_bad_requests_move_nothing_and_explain_why(name, inputs):
     asked = []
-    flight = Flight((name, inputs), "Sorry.", allow=lambda command: asked.append(command) or True)
+    flight = Flight((name, inputs), "Sorry.", allow=lambda command, words: asked.append(command) or True)
     flight.follow()
     ((text, failed),) = flight.claude.results()
     assert failed and text.endswith("Nothing moved.")
@@ -151,14 +151,24 @@ def test_the_model_is_told_when_something_is_in_the_way():
 
 # ---- approving moves -----------------------------------------------------------------
 
+def test_moves_are_explained_in_words():
+    asked = []
+    flight = Flight(("backward", {"cm": 12.5}), ("turn", {"degrees": -90}), ("turn", {"degrees": 45}), "Done.",
+                    allow=lambda command, words: asked.append((command, words)) or True)
+    flight.follow()
+    assert asked == [
+        ("backward(12.5)", "Go backward 12.5 cm"), ("turn(-90)", "Turn left 90°"), ("turn(45)", "Turn right 45°"),
+    ]
+
+
 def test_saying_no_means_nothing_moves():
     asked = []
     flight = Flight(("forward", {"cm": 30}), "What would you like instead?",
-                    allow=lambda command: asked.append(command))  # append returns None, which is not a yes
+                    allow=lambda command, words: asked.append(command))  # append returns None, which is not a yes
     flight.follow()
     assert asked == ["forward(30)"] and flight.pose == (0, 0, 0)
     ((text, failed),) = flight.claude.results()
-    assert failed and "said no" in text
+    assert failed and "Not approved" in text
 
 
 # ---- STOP ------------------------------------------------------------------------------
@@ -198,7 +208,7 @@ def test_stop_while_the_model_is_thinking_does_not_wait_for_it():
 def test_stop_between_the_yes_and_the_move():
     flight = Flight(("forward", {"cm": 50}))
 
-    def yes_then_stop(command):
+    def yes_then_stop(command, words):
         flight.stop.set()
         flight.rover.stop()
         return True

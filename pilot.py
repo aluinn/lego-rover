@@ -93,6 +93,13 @@ def _as_command(name, inputs):
     return f"{name}({', '.join(values)})"
 
 
+def _in_words(name, value):
+    """Say what a move means, such as "Turn left 90°", so it is easy to approve."""
+    if name == "turn":
+        return f"Turn {'right' if value > 0 else 'left'} {abs(value):g}°"
+    return f"Go {name} {value:g} cm"
+
+
 class Cancelled(Exception):
     """STOP was pressed, so the rest of the plan must not happen."""
 
@@ -119,7 +126,7 @@ class Pilot:
 
         client              the Anthropic client (a stand-in, in the tests)
         tell(kind, text)    called with each thing that happens
-        may_move(command)   asks for permission before each move: True or False
+        may_move(command, words)   asks before each move: True or False
         cancelled()         True once STOP has been pressed
 
         The conversation is kept afterwards, so you can answer a question the
@@ -234,10 +241,10 @@ class Pilot:
         key, check_number = MOVES[name]
         value = check_number(inputs.get(key))
 
-        if not may_move(command):
+        if not may_move(command, _in_words(name, value)):
             if cancelled():
                 raise Cancelled()
-            return "The person said no to this move, so nothing moved. Ask what they would like instead.", True
+            return "Not approved by the person, so nothing moved. Ask what they would like instead.", True
 
         move = getattr(self.rover, name)
         result = move(value, still_wanted=lambda: not cancelled())
