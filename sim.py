@@ -26,6 +26,7 @@ class SimRover(SafeRover):
     # ---- connecting and the light ----
 
     def connect(self):
+        self.reset_path()
         self._connection = "connected"
         self._light_on = True
 
