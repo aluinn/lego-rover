@@ -364,3 +364,24 @@ def test_unknown_calibration_buttons_are_refused(real_page):
     assert real_page.post("/api/calibration/save").status_code == 400  # not open yet
     real_page.post("/api/calibration/open")
     assert real_page.post("/api/calibration/explode").status_code == 400
+
+
+@pytest.mark.parametrize("path", ["/api/bye", "/api/hello"])
+def test_a_real_move_cut_short_by_leaving_is_logged_as_real(rover, path):
+    written = []
+
+    class PretendHistory:
+        def write(self, mode, kind, text, **details):
+            written.append((mode, text))
+
+    control = Control(real=rover, simulator=SimRover(), history=PretendHistory())
+    page = Page(make_app(control))
+    page.post("/api/hello")
+    page.post("/api/mode", {"mode": "real"})
+    page.post("/api/connect")
+    thread, answers = start_holding(page)
+    assert wait_until(lambda: "hold forward" in rover.calls)
+    page.post(path)
+    thread.join(timeout=1)
+    assert written[-1] == ("real", "Forward 7 cm")
+    assert control.mode == "simulator"
