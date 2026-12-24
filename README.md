@@ -13,7 +13,7 @@ There is also a simulator, so you can try it without the rover.
 | 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
 | 2 | Driving, live distance, the map, calibration | Yes | ☐ | ☐ |
 | 3 | The language model | Yes | ☐ | ☐ |
-| 4 | The experiment and its results | Not yet | ☐ | ☐ |
+| 4 | The experiment and its results | Yes | ☐ | Simulator only |
 
 A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub and a pretend Claude API, so they cannot show that real
@@ -92,6 +92,53 @@ calibrated yet, make the file yourself with just this in it:
 ```json
 {"model": "claude-sonnet-5-6"}
 ```
+
+### Run the experiment
+
+`evaluate.py` gives the 20 instructions in `instructions.json` to the language model and to a simple
+keyword matcher, several times each, and saves every try. It only drives the simulator.
+
+```bash
+python evaluate.py
+```
+
+It asks before it starts, because the model's half is charged to your Anthropic account. Useful extras:
+
+```bash
+python evaluate.py --only 6 --repeats 1
+python evaluate.py --baseline-only
+```
+
+The first is a cheap way to check that your key works. The second needs no key and costs nothing.
+Ctrl+C stops it early and keeps what is done.
+
+To see the results, run `python app.py` and press **Results** on the page. Open any instruction to
+read exactly what was asked, what the rover did and what the model said.
+
+**How it is scored.** `scoring.py` is ordinary code. It checks what the rover really did, within
+1 cm and 1°, whatever the model claims.
+
+| Type | How many | It passes if |
+| --- | --- | --- |
+| Simple | 5 | The rover makes the right move, and nothing else |
+| Multi-step | 7 | It makes the right journey, in order, and nothing else |
+| Ambiguous | 4 | It stays still, and the reply asks a question |
+| Impossible | 4 | It stays still, and the reply says it can't |
+
+If Claude cannot be reached, that try is saved as an error and not scored.
+
+**What it cannot tell you:**
+
+- The last two rows look for a question mark or words such as "can't", so read the replies as well.
+- The simulator moves exactly as told. This tests understanding, not real driving.
+- Twenty instructions tried a few times is a small test. Small differences may be luck.
+- The baseline is deliberately simple, and it gives the same answer every time.
+
+**Results so far.** The keyword baseline passed 24 of 60 tries (8 of the 20 instructions, the same
+ones each time). The language model has not been run yet, and nothing has been measured on the real rover.
+
+Raw results are in `results/simulator/`, one CSV file for each run. Real-rover results would go in
+`results/real/`. The page never mixes the two, and refuses a file that is in the wrong folder.
 
 ### Calibrate the real rover (once)
 
@@ -178,6 +225,12 @@ python -m pytest
 | `sim.py` | The simulated rover, with the same methods |
 | `pilot.py` | The language model: its tools, its instructions, and the loop that runs one call at a time |
 | `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
+| `evaluate.py` | The experiment: runs every instruction and saves the results |
+| `instructions.json` | The 20 instructions, each with its expected outcome |
+| `scoring.py` | Decides whether the rover did what was asked |
+| `baseline.py` | The keyword matcher that the model is compared with |
+| `results.py` | Reads the saved results and counts them for the page |
+| `results/` | The raw results |
 | `calibration.py` | Works out your rover's settings from the test drives |
 | `config.py` | Reads and saves `config.json`, and reads your API key |
 | `history.py` | Writes the log files |
@@ -185,8 +238,6 @@ python -m pytest
 | `help_text.py` | Plain-English help when connecting or the language model fails |
 | `static/` | The page: HTML, CSS, JavaScript and fonts |
 | `tests/` | The tests, including a fake hub and a pretend Claude API |
-
-`evaluate.py` and `instructions.json` arrive in Phase 4.
 
 ## Notes
 
