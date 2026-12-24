@@ -8,17 +8,14 @@ There is also a simulator, so you can try it without the rover.
 
 ## Status
 
-| Phase | What it adds | State |
-| --- | --- | --- |
-| 1 | The page, connecting, blinking the light, battery, attached devices | Built, waiting for testing |
-| 2 | Driving, live distance, the map, calibration | Not built yet |
-| 3 | The language model | Not built yet |
-| 4 | The experiment and its results | Not built yet |
+| Phase | What it adds | Built | Simulator tested | Real rover tested |
+| --- | --- | --- | --- | --- |
+| 1 | The page, connecting, blinking the light, battery, attached devices | Yes | ☑ 24 Dec 2026 | ☑ 24 Dec 2026 |
+| 2 | Driving, live distance, the map, calibration | Not yet | ☐ | ☐ |
+| 3 | The language model | Not yet | ☐ | ☐ |
+| 4 | The experiment and its results | Not yet | ☐ | ☐ |
 
-- [ ] Simulator tested
-- [ ] Real rover tested
-
-These boxes are only ticked after a person has tried it and said it works.
+A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub, so they cannot show that real hardware works.
 
 ## Set it up (once)
