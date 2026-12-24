@@ -6,6 +6,7 @@ static/ and passes the page's requests to the rover. The rover itself lives in
 rover.py (real) and sim.py (simulator).
 """
 
+import io
 import logging
 import signal
 import sys
@@ -15,12 +16,14 @@ import uuid
 import webbrowser
 from collections import deque
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 import config
+import graphs
 import pilot
+import report
 import results
 from calibration import Calibration, CalibrationError
 from help_text import MODEL_HELP, connection_help
@@ -625,12 +628,39 @@ def make_app(control, port=PORT):
 
     @app.get("/api/results")
     def all_results():
-        return jsonify(ok=True, results=results.all_runs(control.results_folder))
+        everything = results.all_runs(control.results_folder)
+        for mode, found in everything.items():
+            for run in found["runs"]:
+                run["graphs"] = [{"name": graph.name, "title": graph.title, "caption": graph.caption}
+                                 for graph in graphs.for_run(run, mode, everything)]
+        return jsonify(ok=True, results=everything)
 
     @app.get("/results/<any(simulator, real):mode>/<name>.csv")
     def raw_results(mode, name):
         # send_from_directory never leaves the folder it is given.
         return send_from_directory(control.results_folder / mode, f"{name}.csv", as_attachment=True)
+
+    @app.get("/graphs/<any(simulator, real):mode>/<run_name>/<graph_name>.<any(png, csv):kind>")
+    def one_graph(mode, run_name, graph_name, kind):
+        """A graph's picture, or its numbers. Add ?save to download the picture."""
+        everything = results.all_runs(control.results_folder)
+        run = next((run for run in everything[mode]["runs"] if run["file"] == f"{run_name}.csv"), None)
+        graph = next((one for one in graphs.for_run(run, mode, everything) if one.name == graph_name), None) if run else None
+        if graph is None:
+            abort(404)
+        content, mimetype = (graphs.picture(graph), "image/png") if kind == "png" else (graphs.numbers(graph), "text/csv")
+        return send_file(
+            io.BytesIO(content), mimetype, as_attachment=kind == "csv" or "save" in request.args,
+            download_name=f"{mode}-{run_name}-{graph_name}.{kind}",
+        )
+
+    @app.get("/results/rover-results.docx")
+    def word_file():
+        content = report.build(results.all_runs(control.results_folder))
+        return send_file(
+            io.BytesIO(content), "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            as_attachment=True, download_name="rover-results.docx",
+        )
 
     @app.post("/api/hello")
     def hello():

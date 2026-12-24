@@ -404,6 +404,28 @@ def results_page(control, tmp_path):
     return Page(make_app(control)), folder
 
 
+def test_graphs_and_the_word_file_can_be_downloaded(results_page):
+    page, _ = results_page
+    (run,) = page.get("/api/results").json["results"]["simulator"]["runs"]
+    assert run["graphs"][0]["name"] == "score-by-type" and "20 main" in run["graphs"][0]["caption"]
+    address = f"/graphs/simulator/{run['file'][:-4]}/score-by-type"
+    picture = page.get(f"{address}.png")
+    assert picture.mimetype == "image/png" and picture.data.startswith(b"\x89PNG")
+    assert "attachment" not in picture.headers.get("Content-Disposition", "")
+    assert "attachment" in page.get(f"{address}.png?save").headers["Content-Disposition"]
+    assert "Tries passed" in page.get(f"{address}.csv").data.decode("utf-8-sig")
+    assert page.get("/results/rover-results.docx").data.startswith(b"PK")  # a Word file is a zip file
+
+
+@pytest.mark.parametrize("path", [
+    "/graphs/simulator/nothing/score-by-type.png", "/graphs/real/nothing/score-by-type.csv",
+    "/graphs/other/a/b.png", "/graphs/simulator/..%2f..%2fconfig/score-by-type.png",
+])
+def test_unknown_graphs_are_not_found(results_page, path):
+    page, _ = results_page
+    assert page.get(path).status_code == 404
+
+
 def test_the_results_page_shows_saved_results(results_page):
     page, folder = results_page
     assert b"How well does it follow instructions?" in page.get("/results").data
