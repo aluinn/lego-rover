@@ -28,6 +28,7 @@ import baseline
 import config
 import mini_pilot
 from help_text import model_problem
+from mini_pilot import MiniPilot
 from pilot import EFFORT, NoKey, Pilot, PilotError, make_client
 from results import FOLDER, read_run
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
@@ -87,16 +88,17 @@ def one_try(instruction, driver, models):
 
     if driver == "baseline":
         reply = baseline.follow(instruction["say"], rover)
-    elif driver == "mini":
-        reply, tool_calls = mini_pilot.follow(instruction["say"], rover, models["mini"][1])
     else:
-        name, client = models["claude"]
+        name, client = models[driver]
 
-        def tell(kind, text, **_):
-            if kind == "command":
+        def tell(kind, text, **details):
+            if kind == "plan":  # the mini model asks for everything at once
+                tool_calls.extend(details["calls"])
+            elif kind == "command" and driver == "claude":
                 tool_calls.append(text)
 
-        pilot = Pilot(rover)  # a new one each time, so it remembers nothing
+        # A new pilot each time, so it remembers nothing.
+        pilot = MiniPilot(rover) if driver == "mini" else Pilot(rover)
         try:
             reply = pilot.follow(
                 instruction["say"], client, name, tell,

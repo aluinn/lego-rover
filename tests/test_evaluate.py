@@ -85,7 +85,7 @@ def test_every_try_starts_afresh(tmp_path):
     (1, "f30", "pass", "forward 30", "Done."),
     (8, "f50 f30", "pass", "forward 80", "Done."),
     (1, "f30 r90", "fail", "forward 30, right 90", "Done."),
-    (13, "?far", "pass", "", "How far should I go?"),
+    (13, "?far", "pass", "", "How far should I go? Please type the whole instruction again."),
     (17, "!do", "pass", "", "I can't do that."),
     (1, "f30 r", "fail", "", "Sorry, I got muddled."),
     (1, "", "fail", "", "Sorry, I got muddled."),
@@ -104,6 +104,12 @@ def test_typing_to_the_mini_model(monkeypatch, capsys):
     mini_pilot.chat()
     printed = capsys.readouterr().out
     assert "Model wrote: f50 f20 r90" in printed and "forward 70, right 90" in printed and "Done." in printed
+
+
+@pytest.mark.parametrize("code", ["?far", "?way", "?what"])
+def test_a_question_never_counts_as_saying_it_cannot(tmp_path, code):
+    (line,) = run(tmp_path, pick(17), drivers=["mini"], mini=code)
+    assert (line["result"], line["reason"]) == ("fail", "Did not say it can't")
 
 
 def test_a_plan_that_breaks_down_counts_as_a_fail(tmp_path):
