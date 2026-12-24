@@ -160,23 +160,24 @@ h1 {
 }
 .text-button:hover { color: var(--paper); }
 
-.switch { display: flex; padding: 0; border: 1px solid var(--line); }
-.switch label { cursor: pointer; }
-.switch label + label { border-left: 1px solid var(--line); }
-.switch input { position: absolute; opacity: 0; pointer-events: none; }
-.switch span {
+.text-button.is-accent { color: var(--accent); }
+.text-button.is-accent:hover { color: var(--paper); }
+.text-button:disabled { color: var(--muted); opacity: 0.6; cursor: not-allowed; }
+
+.switch { display: flex; border: 1px solid var(--line); }
+.switch button + button { border-left: 1px solid var(--line); }
+.switch button {
   display: flex; align-items: center; gap: 8px;
-  height: 34px; padding: 0 14px;
-  color: var(--muted);
+  height: 34px; padding: 0 14px; border: 0;
+  background: transparent; color: var(--muted); cursor: pointer;
   font: 400 11px/16px var(--mono);
   letter-spacing: 0.05em; text-transform: uppercase;
   transition: color 0.15s;
 }
-.switch label:hover span { color: var(--paper); }
-.switch input:checked + span { color: var(--accent); background: var(--ink-raised); }
-.switch input:checked + span .dot { background: currentColor; }
-.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.switch:disabled label { cursor: not-allowed; opacity: 0.6; }
+.switch button:hover:not(:disabled) { color: var(--paper); }
+.switch button[aria-pressed="true"] { color: var(--accent); background: var(--ink-raised); }
+.switch button[aria-pressed="true"] .dot { background: currentColor; }
+.switch button:disabled { cursor: not-allowed; opacity: 0.6; }
 
 /* ---- panels --------------------------------------------------------------- */
 
@@ -215,6 +216,25 @@ h1 {
 .notice li + li { margin-top: 6px; }
 .notice li::marker { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 
+/* ---- calibration ---------------------------------------------------------- */
+
+#calibration .notice-body > div:last-child > div p,
+#calibration label { display: block; margin-bottom: 10px; color: var(--paper); }
+#calibration .buttons .button { margin-top: 0; }
+#calibration .calibration-message { color: var(--accent); }
+#calibration .calibration-message:not(:empty) { margin-bottom: 12px; }
+.measure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.measure input {
+  width: 96px; height: 36px; padding: 0 12px;
+  background: var(--ink); border: 1px solid var(--line);
+  font-family: var(--mono);
+}
+.measure .button { margin: 0; }
+.measure span { margin-right: 8px; color: var(--muted); }
+.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-bottom: 16px; }
+.settings dt { color: var(--muted); font-size: 12px; line-height: 16px; }
+.settings dd { font: 400 14px/20px var(--mono); color: var(--accent); }
+
 /* ---- map, instruction and log --------------------------------------------- */
 
 .workspace {
@@ -233,12 +253,18 @@ h1 {
 }
 .map-label-top { top: 10px; }
 .map-label-bottom { bottom: 10px; }
-.map-grid { stroke: var(--paper); stroke-opacity: 0.07; }
-.map-start { stroke: var(--paper); stroke-opacity: 0.4; }
-.map-body { fill: var(--ink-raised); stroke: var(--paper); stroke-width: 1.25; }
+.map-label-warning { bottom: 10px; left: auto; right: 12px; }
+/* --zoom is set by map.js, so lines stay the same width at every zoom. */
+.map-grid { stroke: var(--paper); stroke-opacity: 0.07; stroke-width: calc(1px * var(--zoom, 1)); }
+.map-start { stroke: var(--paper); stroke-opacity: 0.4; stroke-width: calc(1px * var(--zoom, 1)); }
+.map-path {
+  fill: none; stroke: var(--accent); stroke-opacity: 0.7;
+  stroke-width: calc(1.5px * var(--zoom, 1)); stroke-linejoin: round;
+}
+.map-body { fill: var(--ink-raised); stroke: var(--paper); stroke-width: calc(1.25px * var(--zoom, 1)); }
 .map-wheel { fill: var(--muted); }
-.map-heading { stroke: var(--accent); stroke-width: 1.5; }
-.map-light { fill: var(--ink-raised); stroke: var(--accent); stroke-width: 1.25; }
+.map-heading { stroke: var(--accent); stroke-width: calc(1.5px * var(--zoom, 1)); }
+.map-light { fill: var(--ink-raised); stroke: var(--accent); stroke-width: calc(1.25px * var(--zoom, 1)); }
 .map-light.is-on { fill: var(--accent); }
 
 .instruction { display: flex; flex-direction: column; gap: 12px; }
@@ -288,7 +314,12 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .key {
   background: transparent; border: 1px solid var(--line);
   font: 400 16px/1 var(--mono); cursor: pointer;
+  /* Holding a finger here must not scroll, select or open a menu. */
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: color 0.15s, border-color 0.15s;
 }
+.key:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.key.is-held { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .key:disabled { color: var(--muted); opacity: 0.6; cursor: not-allowed; }
 .key-up { grid-column: 2; }
 .key-left { grid-column: 1; grid-row: 2; }
@@ -322,11 +353,11 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
   main { padding: calc(var(--header) + 24px) 20px calc(96px + env(safe-area-inset-bottom)); }
   h1 { font-size: 34px; }
   .connect-bar, .switch { width: 100%; }
-  .switch label { flex: 1; }
-  .switch span { justify-content: center; height: 42px; }
+  .switch button { flex: 1; justify-content: center; height: 42px; }
   .buttons { width: 100%; }
   .buttons .button { flex: 1; height: 44px; padding: 0 8px; }
-  .notice-body { grid-template-columns: 1fr; }
+  .notice-body { grid-template-columns: minmax(0, 1fr); }
+  .keys { grid-template-columns: repeat(3, 72px); grid-auto-rows: 56px; }
   .readouts { grid-template-columns: 1fr; }
 
   /* STOP moves to the bottom of the screen, under your thumb. */
