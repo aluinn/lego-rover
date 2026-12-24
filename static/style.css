@@ -32,6 +32,15 @@
   --accent: #8fb8ff;
   --red: #ff4d4d;          /* only for STOP and errors */
 
+  /* The rover's real brick colours, only for drawing the rover. */
+  --brick-white: #f4f5f6;
+  --brick-grey: #c9cbcd;
+  --brick-dark-grey: #9c9c9c;
+  --brick-black: #1e2e39;
+  --brick-blue: #49a1cb;
+  --brick-orange: #de7e25;
+  --brick-green: #00852b;
+
   --header: 65px;
   --gap: 16px;
   --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -289,11 +298,37 @@ h1 {
   fill: none; stroke: var(--accent); stroke-opacity: 0.7;
   stroke-width: calc(1.5px * var(--zoom, 1)); stroke-linejoin: round;
 }
-.map-body { fill: var(--ink-raised); stroke: var(--paper); stroke-width: calc(1.25px * var(--zoom, 1)); }
-.map-wheel { fill: var(--muted); }
 .map-heading { stroke: var(--accent); stroke-width: calc(1.5px * var(--zoom, 1)); }
-.map-light { fill: var(--ink-raised); stroke: var(--accent); stroke-width: calc(1.25px * var(--zoom, 1)); }
-.map-light.is-on { fill: var(--accent); }
+#map-picture {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 28px;
+  object-fit: contain;
+}
+
+/* ---- the rover from above, drawn by rover.js ------------------------------ */
+
+/* Lines stay thin however large or small the rover is drawn. */
+.rover * { vector-effect: non-scaling-stroke; }
+.rover rect, .rover circle { stroke: var(--ink); stroke-width: 0.5px; }
+.brick-white { fill: var(--brick-white); }
+.brick-grey { fill: var(--brick-grey); }
+.brick-dark-grey { fill: var(--brick-dark-grey); }
+.brick-blue { fill: var(--brick-blue); }
+.brick-orange { fill: var(--brick-orange); }
+.brick-button { fill: var(--brick-green); }
+.rover .brick-black { fill: var(--brick-black); stroke: var(--muted); }
+/* The light is drawn bigger than it really is, so you can see it blink. */
+.rover-light { fill: var(--brick-white); }
+#map-rover .rover-light { fill: var(--ink-raised); }
+#map-rover .rover-light.is-on { fill: var(--accent); }
+.rover-cable { fill: none; stroke: var(--brick-black); stroke-width: 0.7; vector-effect: none; }
+.rover-cells { fill: none; stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 0.5px; }
+.rover-arrow { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.rover-label { fill: var(--muted); font: 400 2px var(--mono); text-anchor: middle; }
+.rover-label.is-attached { fill: var(--accent); }
+
+.beside-rover { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.beside-rover svg { flex: none; width: 90px; height: 160px; }
+.beside-rover .rover-label { fill: var(--accent); }
 
 .instruction { display: flex; flex-direction: column; gap: 12px; }
 textarea {
@@ -369,7 +404,9 @@ textarea:disabled { cursor: not-allowed; opacity: 0.8; }
 .value.is-empty { font-size: 14px; line-height: 20px; letter-spacing: 0; color: var(--paper); }
 .caption { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 16px; }
 
-.devices { display: flex; flex-direction: column; justify-content: center; gap: 8px; flex: 1; }
+.devices { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: 1; }
+.devices dl { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.devices svg { flex: none; width: 110px; height: 130px; margin: -10px 0; }
 .devices div { display: grid; grid-template-columns: 24px 1fr; align-items: baseline; }
 .devices dt { color: var(--muted); font: 400 11px/20px var(--mono); }
 .devices dd.is-empty { color: var(--muted); }
