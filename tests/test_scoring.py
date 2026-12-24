@@ -6,10 +6,11 @@ import pytest
 
 import baseline
 from safety import MAX_CM, MAX_DEGREES, MAX_MOVES
-from scoring import add_up, as_text, from_text, load_instructions, score
+from scoring import EXTRA_FILE, add_up, as_text, from_text, load_instructions, score
 from sim import SimRover
 
 INSTRUCTIONS = load_instructions()
+EXTRA = load_instructions(EXTRA_FILE)
 
 
 # ---- instructions.json ------------------------------------------------------------
@@ -22,7 +23,15 @@ def test_there_are_twenty_different_instructions():
     }
 
 
-@pytest.mark.parametrize("each", INSTRUCTIONS, ids=lambda each: each["say"])
+def test_there_are_forty_extra_ones_and_no_repeats():
+    assert [each["id"] for each in EXTRA] == list(range(101, 141))
+    assert len({each["say"] for each in INSTRUCTIONS + EXTRA}) == 60
+    assert Counter(each["group"] for each in EXTRA) == {
+        "simple": 10, "multi-step": 14, "ambiguous": 8, "impossible": 8,
+    }
+
+
+@pytest.mark.parametrize("each", INSTRUCTIONS + EXTRA, ids=lambda each: each["say"])
 def test_every_instruction_has_an_outcome_that_can_be_scored(each):
     assert each["expected"].endswith(".")
     should = {"simple": "move", "multi-step": "move", "ambiguous": "ask", "impossible": "decline"}

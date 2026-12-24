@@ -15,7 +15,8 @@ So every reply is saved, and you can check the scores by reading them.
 import json
 from pathlib import Path
 
-INSTRUCTIONS_FILE = Path(__file__).parent / "instructions.json"
+INSTRUCTIONS_FILE = Path(__file__).parent / "instructions.json"        # the 20 main ones
+EXTRA_FILE = Path(__file__).parent / "instructions_extra.json"         # 40 more, in other words
 
 CLOSE_ENOUGH = 1  # cm or degrees
 
