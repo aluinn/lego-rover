@@ -142,6 +142,8 @@ def words_in(document):
 
 
 def test_the_word_file_has_graphs_tables_and_numbered_captions(measured):
+    (path,) = (measured / "simulator").glob("*.csv")
+    path.rename(path.with_name("2026-01-01-000000.csv"))  # files are named by the second, so keep them apart
     evaluate.evaluate(load_instructions(EXTRA_FILE), ["mini"], 1, measured / "simulator",
                       mini=("mini-test", SameEveryTime()), which="extra", say=lambda text: None)
     document = Document(io.BytesIO(report.build(results.all_runs(measured))))
