@@ -11,6 +11,8 @@ __pycache__/
 
 # Made on your machine while the app runs
 logs/
+config.json
+config.tmp
 
 # macOS
 .DS_Store

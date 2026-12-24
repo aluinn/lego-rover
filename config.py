@@ -1,0 +1,81 @@
+"""
+config.py: settings that are saved between runs, in config.json.
+
+config.json is made when you save a calibration. Until then, the values below
+are used. They are guesses for a typical LEGO Boost rover, so calibrate yours.
+"""
+
+import json
+import logging
+from pathlib import Path
+
+from safety import MoveRefused, check_speed
+
+log = logging.getLogger("rover.config")
+
+CONFIG_FILE = Path(__file__).parent / "config.json"
+
+DEFAULTS = {
+    # How far the rover goes when its wheels turn once, in cm.
+    "cm_per_wheel_turn": 13.5,
+    # How far it turns on the spot when its wheels turn once in opposite
+    # directions, in degrees.
+    "degrees_per_wheel_turn": 100.0,
+    # Which motor drives the left wheel.
+    "left_motor": "A",
+    # Motors that go backward when told to go forward.
+    "reverse_a": False,
+    "reverse_b": False,
+    # Motor speed, in percent. safety.py does not allow more than 40.
+    "speed": 30,
+    # True once a calibration has been saved.
+    "calibrated": False,
+}
+
+# Anything outside these is a typing mistake, not a real rover.
+SENSIBLE = {
+    "cm_per_wheel_turn": (3, 60),
+    "degrees_per_wheel_turn": (10, 720),
+}
+
+
+class BadSetting(Exception):
+    """A setting makes no sense."""
+
+
+def check(settings):
+    """Return the settings if they all make sense. Raise BadSetting if not."""
+    for name, (lowest, highest) in SENSIBLE.items():
+        value = settings[name]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not lowest <= value <= highest:
+            raise BadSetting(f"{name} should be between {lowest} and {highest}, not {value!r}.")
+    if settings["left_motor"] not in ("A", "B"):
+        raise BadSetting("left_motor should be A or B.")
+    for name in ("reverse_a", "reverse_b", "calibrated"):
+        if not isinstance(settings[name], bool):
+            raise BadSetting(f"{name} should be true or false.")
+    try:
+        check_speed(settings["speed"])
+    except MoveRefused as error:
+        raise BadSetting(str(error)) from None
+    return settings
+
+
+def load(path=CONFIG_FILE):
+    """Read config.json. If it is missing or damaged, use the defaults."""
+    try:
+        saved = json.loads(path.read_text())
+        return check({**DEFAULTS, **saved})
+    except FileNotFoundError:
+        pass
+    except (ValueError, TypeError, BadSetting) as error:
+        log.warning("Ignoring %s because it is not right: %s", path.name, error)
+    return dict(DEFAULTS)
+
+
+def save(settings, path=CONFIG_FILE):
+    """Write config.json. A half-written file can never replace a good one."""
+    check(settings)
+    draft = path.with_suffix(".tmp")
+    draft.write_text(json.dumps(settings, indent=2) + "\n")
+    draft.replace(path)
