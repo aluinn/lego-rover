@@ -1,0 +1,16 @@
+# Secrets: your API key lives in .env and must never be committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Made on your machine while the app runs
+logs/
+
+# macOS
+.DS_Store
