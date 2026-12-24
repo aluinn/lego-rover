@@ -54,11 +54,12 @@
       </div>
 
       <div class="connect-bar">
-        <fieldset class="switch" id="mode-switch">
-          <legend class="sr-only">Which rover to use</legend>
-          <label><input type="radio" name="mode" value="simulator" checked><span><i class="dot"></i>Simulator</span></label>
-          <label><input type="radio" name="mode" value="real"><span><i class="dot"></i>Real rover</span></label>
-        </fieldset>
+        <!-- Two plain buttons, not radio buttons: arrow keys drive the rover, so
+             they must never change this switch. -->
+        <div class="switch" id="mode-switch" role="group" aria-label="Which rover to use">
+          <button type="button" data-mode="simulator" aria-pressed="true"><i class="dot"></i>Simulator</button>
+          <button type="button" data-mode="real" aria-pressed="false"><i class="dot"></i>Real rover</button>
+        </div>
         <div class="buttons">
           <button type="button" class="button" id="connect">Connect</button>
           <button type="button" class="button" id="disconnect" disabled>Disconnect</button>
@@ -84,16 +85,75 @@
       </div>
     </section>
 
+    <!-- Calibration. app.js shows the part for the current step. -->
+    <section class="panel notice" id="calibration" aria-labelledby="calibration-title" hidden>
+      <div class="panel-head">
+        <span>Calibration · <span class="panel-status" id="calibration-step"></span></span>
+        <button type="button" class="text-button" id="calibration-close">Cancel</button>
+      </div>
+      <div class="notice-body">
+        <div>
+          <h2 id="calibration-title"></h2>
+          <p id="calibration-text"></p>
+          <button type="button" class="button" id="calibration-test"></button>
+        </div>
+        <div>
+          <p class="calibration-message" id="calibration-message" role="status"></p>
+
+          <div id="ask-direction">
+            <p>What did it do?</p>
+            <div class="buttons">
+              <button type="button" class="button" data-saw="forward">Went forward</button>
+              <button type="button" class="button" data-saw="backward">Went backward</button>
+              <button type="button" class="button" data-saw="spun">Spun round</button>
+            </div>
+          </div>
+
+          <form id="ask-distance" novalidate>
+            <label for="measured-cm">How far did it go?</label>
+            <div class="measure">
+              <input type="number" id="measured-cm" min="1" max="200" step="0.1" inputmode="decimal"><span>cm</span>
+              <button type="submit" class="button">Next</button>
+            </div>
+          </form>
+
+          <div id="ask-turn">
+            <label for="measured-degrees">How far did it turn? A half turn is 180, a full turn is 360.</label>
+            <div class="measure">
+              <input type="number" id="measured-degrees" min="1" max="720" step="1" inputmode="decimal"><span>°</span>
+              <button type="button" class="button" data-saw="right">It turned right</button>
+              <button type="button" class="button" data-saw="left">It turned left</button>
+            </div>
+          </div>
+
+          <div id="ask-save">
+            <dl class="settings">
+              <div><dt>One wheel turn drives</dt><dd id="setting-cm"></dd></div>
+              <div><dt>One wheel turn spins</dt><dd id="setting-degrees"></dd></div>
+              <div><dt>Left wheel</dt><dd id="setting-left"></dd></div>
+              <div><dt>Reversed motors</dt><dd id="setting-reversed"></dd></div>
+            </dl>
+            <div class="buttons">
+              <button type="button" class="button" id="calibration-save">Save</button>
+              <button type="button" class="button" data-repeat="distance">Check distance</button>
+              <button type="button" class="button" data-repeat="turn">Check turn</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="workspace">
       <figure class="panel map-panel">
         <figcaption class="panel-head">
           <span id="map-title">Map · from above</span>
-          <span class="panel-status is-muted">Not built yet</span>
+          <button type="button" class="text-button is-accent" id="reset-path">Reset path</button>
         </figcaption>
         <div class="map" id="map">
           <svg id="map-svg" role="img" aria-label="The rover at its starting point"></svg>
           <span class="map-label map-label-top" id="map-pose"></span>
-          <span class="map-label map-label-bottom">1 square = 10 cm</span>
+          <span class="map-label map-label-bottom" id="map-scale"></span>
+          <span class="map-label map-label-warning" id="map-warning"></span>
         </div>
       </figure>
 
@@ -128,14 +188,15 @@
     <section class="readouts">
       <section class="panel" aria-labelledby="manual-title">
         <div class="panel-head">
-          <span id="manual-title">Manual controls</span>
-          <span class="panel-status is-muted">Not built yet</span>
+          <span id="manual-title">Hold to drive</span>
+          <span class="panel-status is-muted" id="manual-status"></span>
+          <button type="button" class="text-button is-accent" id="calibrate" hidden>Calibrate</button>
         </div>
         <div class="panel-body keys">
-          <button type="button" class="key key-up" disabled aria-label="Forward">↑</button>
-          <button type="button" class="key key-left" disabled aria-label="Turn left">←</button>
-          <button type="button" class="key key-down" disabled aria-label="Backward">↓</button>
-          <button type="button" class="key key-right" disabled aria-label="Turn right">→</button>
+          <button type="button" class="key key-up" data-direction="forward" disabled aria-label="Hold to go forward">↑</button>
+          <button type="button" class="key key-left" data-direction="left" disabled aria-label="Hold to turn left">←</button>
+          <button type="button" class="key key-down" data-direction="backward" disabled aria-label="Hold to go backward">↓</button>
+          <button type="button" class="key key-right" data-direction="right" disabled aria-label="Hold to turn right">→</button>
         </div>
       </section>
 
@@ -152,7 +213,7 @@
       <section class="panel" aria-labelledby="distance-title">
         <div class="panel-head">
           <span id="distance-title">Distance</span>
-          <span class="panel-status is-muted">Not built yet</span>
+          <span class="panel-status" id="distance-status"></span>
         </div>
         <div class="panel-body reading">
           <p class="value" id="distance-value">–</p>
