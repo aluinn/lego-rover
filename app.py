@@ -20,10 +20,12 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 import config
+import mini_pilot
 import results
 from calibration import Calibration, CalibrationError
-from help_text import KEY_HELP, connection_help, model_problem
+from help_text import KEY_HELP, MINI_HELP, connection_help, model_problem
 from history import History
+from mini_pilot import MiniPilot, NoMiniModel
 from pilot import Cancelled, NoKey, Pilot, make_client
 from rover import Rover
 from safety import MoveRefused
@@ -46,10 +48,18 @@ class Busy(Exception):
 class Control:
     """Decides which rover is in use, which page is in charge, and who may act."""
 
-    def __init__(self, real, simulator, history=None, make_client=make_client):
+    def __init__(self, real, simulator, history=None, make_client=make_client, load_mini=mini_pilot.load):
         self.rovers = {"real": real, "simulator": simulator}
-        self.pilots = {"real": Pilot(real), "simulator": Pilot(simulator)}
+        # Which model follows your instructions: "mini" is our own, and runs on this Mac.
+        self.driver = "mini"
+        self.pilots = {
+            "mini": {mode: MiniPilot(rover) for mode, rover in self.rovers.items()},
+            "claude": {mode: Pilot(rover) for mode, rover in self.rovers.items()},
+        }
         self.make_client = make_client
+        self.load_mini = load_mini
+        self._mini = None                   # (the mini model, how it was trained), once loaded
+        self._mini_lock = threading.Lock()
         self.approve_moves = False          # ask before each of the model's moves
         self.question = None                # the move waiting for a yes or no
         self._plan = None                   # an Event for the current instruction,
@@ -78,7 +88,7 @@ class Control:
         """
         Add a line to the command log, and to the file in logs/.
         kind is "manual" for what you do, "error" for problems, and for the
-        language model "instruction", "command", "result" or "model".
+        language model "instruction", "plan", "command", "result" or "model".
         Any details only go in the file.
         """
         self.record(kind, text, **details)
@@ -178,7 +188,7 @@ class Control:
                 log.info("Asking macOS for Bluetooth. If Python quits here, "
                          "see Troubleshooting in README.md.")
             rover.connect()
-            self.pilots[self.mode].forget()
+            self.forget()
             if self.page != page:  # the page closed while we were connecting
                 rover.disconnect()
                 return
@@ -203,7 +213,7 @@ class Control:
         self._released.append(self._held)
         had_plan = self.cancel_plan()
         if not had_plan:
-            self.pilots[self.mode].forget()  # a cancelled plan forgets by itself
+            self.forget()  # a cancelled plan forgets by itself
         self.rover.stop()
         self.note("manual", "Stop. The rest of the plan is cancelled." if had_plan else "Stop")
 
@@ -247,10 +257,43 @@ class Control:
     def reset_path(self):
         def work():
             self.rover.reset_path()
-            self.pilots[self.mode].forget()  # what it knew about the position is wrong now
+            self.forget()  # what it knew about the position is wrong now
         self.act("resetting the path", work)
 
     # ---- the language model -------------------------------------------------
+
+    def set_driver(self, driver):
+        """Choose which model follows your instructions."""
+        def work():
+            if driver != self.driver:
+                self.forget()  # the other model may have moved the rover since
+                self.driver = driver
+        self.act("changing model", work)
+
+    def forget(self):
+        """Make Claude start a new conversation. The mini model never remembers one."""
+        self.pilots["claude"][self.mode].forget()
+
+    def get_mini(self):
+        """The mini model, loaded the first time it is needed. Raises NoMiniModel."""
+        with self._mini_lock:
+            if self._mini is None:
+                self._mini = self.load_mini()
+            return self._mini
+
+    def warm_up(self):
+        """Load the mini model early, so your first instruction does not have to wait."""
+        try:
+            self.get_mini()
+        except Exception as error:
+            log.warning("The mini model is not ready. %s", error)
+
+    def _get_model(self):
+        """What the chosen pilot needs: something to call, and the model's name."""
+        if self.driver == "claude":
+            return self.make_client(), self.rovers["real"].settings["model"]  # raises NoKey
+        model, about = self.get_mini()
+        return model, about["name"]
 
     def instruct(self, text):
         """
@@ -264,20 +307,30 @@ class Control:
             raise MoveRefused("Connect first.")
         if self.calibration:
             raise MoveRefused("Finish calibrating first.")
-        client = self.make_client()  # raises NoKey
-
         if not self._turn.acquire(blocking=False):
             raise Busy(f"Please wait: still busy with {self.doing or 'something else'}.")
         self.doing = "your instruction"
         plan = self._plan = threading.Event()
-        threading.Thread(target=self._follow, args=(text, client, plan), daemon=True).start()
+        pilot = self.pilots[self.driver][self.mode]
+        try:
+            # The mini model can take a few seconds to load the first time. STOP
+            # already works, because the plan exists, and nothing has moved yet.
+            client, model = self._get_model()
+        except BaseException:
+            self._end_plan()
+            raise
+        threading.Thread(target=self._follow, args=(text, pilot, client, model, plan), daemon=True).start()
 
-    def _follow(self, text, client, plan):
+    def _end_plan(self):
+        self._plan = None
+        self.doing = None
+        self._turn.release()
+
+    def _follow(self, text, pilot, client, model, plan):
         """Runs in the background until the model has finished or been stopped."""
         try:
-            model = self.rovers["real"].settings["model"]
             self.note("instruction", text, model=model, approve_moves=self.approve_moves)
-            self.pilots[self.mode].follow(
+            pilot.follow(
                 text, client, model, tell=self.note, cancelled=plan.is_set,
                 may_move=lambda command, words: self._may_move(command, words, plan),
             )
@@ -291,9 +344,7 @@ class Control:
             except Exception as stop_error:
                 log.error("Could not stop after a problem: %r", stop_error)
         finally:
-            self._plan = None
-            self.doing = None
-            self._turn.release()
+            self._end_plan()
 
     def cancel_plan(self):
         """Stop the language model doing anything more. Returns True if it was."""
@@ -382,11 +433,17 @@ class Control:
             "log": self.entries_after(last_id),
             "calibrated": self.rovers["real"].settings["calibrated"],
             "calibration": self.calibration.status() if self.calibration else None,
-            "model": self.rovers["real"].settings["model"],
+            "driver": self.driver,
+            "model": self._model_name(),
             "approve_moves": self.approve_moves,
             "question": self._question_status(),
             **self.rover.status(),
         }
+
+    def _model_name(self):
+        if self.driver == "claude":
+            return self.rovers["real"].settings["model"]
+        return self._mini[1]["name"] if self._mini else "Mini model"
 
     def _question_status(self):
         question = self.question
@@ -478,6 +535,8 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
             return problem(str(error), 400)
         if isinstance(error, NoKey):
             return problem(str(error), 400, help={**KEY_HELP, "reason": str(error)})
+        if isinstance(error, NoMiniModel):
+            return problem(str(error), 400, help={**MINI_HELP, "reason": str(error)})
         if isinstance(error, MoveRefused):
             control.note("error", str(error))
             return problem(str(error), 400)
@@ -578,6 +637,14 @@ def make_app(control, port=PORT, results_folder=results.FOLDER):
         control.instruct((request.get_json(silent=True) or {}).get("text"))
         return jsonify(ok=True)
 
+    @app.post("/api/driver")
+    def driver():
+        wanted = (request.get_json(silent=True) or {}).get("driver")
+        if wanted not in ("mini", "claude"):
+            return problem("The model must be mini or claude.", 400)
+        control.set_driver(wanted)
+        return jsonify(ok=True)
+
     @app.post("/api/answer")
     def answer():
         given = request.get_json(silent=True) or {}
@@ -638,6 +705,7 @@ def main():
         signal.signal(ending, interrupt)
 
     threading.Thread(target=control.watch, daemon=True).start()
+    threading.Thread(target=control.warm_up, daemon=True).start()
     print(f"\n  Rover page: {address}\n  Press Ctrl+C here to stop.\n")
     if "--no-browser" not in sys.argv:
         webbrowser.open(address)
