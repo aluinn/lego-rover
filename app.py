@@ -1,0 +1,353 @@
+"""
+app.py: starts everything. Run it with:  python app.py
+
+It is a small web server that only this Mac can reach. It serves the page in
+static/ and passes the page's requests to the rover. The rover itself lives in
+rover.py (real) and sim.py (simulator).
+"""
+
+import logging
+import signal
+import sys
+import threading
+import time
+import webbrowser
+
+from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
+from werkzeug.serving import make_server
+
+from help_text import connection_help
+from rover import Rover
+from sim import SimRover
+
+HOST = "127.0.0.1"   # this Mac only, never the rest of the network
+PORT = 17101         # the LEGO Boost set number (macOS already uses port 5000)
+PAGE_TIMEOUT = 3     # seconds without hearing from the page before we stop
+LOG_LENGTH = 200     # how many command log entries to keep
+
+log = logging.getLogger("rover.app")
+
+
+class Busy(Exception):
+    """Something else is already using the rover."""
+
+
+class Control:
+    """Decides which rover is in use, which page is in charge, and who may act."""
+
+    def __init__(self, real, simulator):
+        self.rovers = {"real": real, "simulator": simulator}
+        self.mode = "simulator"
+        self.page = None                    # the id of the page in charge
+        self.last_heard = time.monotonic()  # when that page last spoke to us
+        self.doing = None                   # the action in progress, if any
+        self._turn = threading.Lock()       # held by whoever is using the rover
+        self._entries = []
+        self._next_id = 1
+        self._entries_lock = threading.Lock()
+        self._was_lost = False
+
+    @property
+    def rover(self):
+        return self.rovers[self.mode]
+
+    # ---- the command log ----------------------------------------------------
+
+    def note(self, kind, text):
+        """Add a line to the command log. kind is "manual" or "error"."""
+        with self._entries_lock:
+            self._entries.append({
+                "id": self._next_id, "kind": kind, "mode": self.mode, "text": text,
+            })
+            self._next_id += 1
+            del self._entries[:-LOG_LENGTH]
+
+    def entries_after(self, last_id):
+        with self._entries_lock:
+            return [entry for entry in self._entries if entry["id"] > last_id]
+
+    # ---- one thing at a time ------------------------------------------------
+
+    def act(self, name, work):
+        """Run one action. Refuses if another is still going. STOP never waits here."""
+        if not self._turn.acquire(blocking=False):
+            raise Busy(f"Please wait: still busy with {self.doing or 'something else'}.")
+        self.doing = name
+        try:
+            return work()
+        finally:
+            self.doing = None
+            self._turn.release()
+
+    # ---- what the page can ask for ------------------------------------------
+
+    def open_page(self, page):
+        """A page has just loaded. It takes over, and always starts in the simulator."""
+        self.page = page
+        self.last_heard = time.monotonic()
+        self.let_go()
+
+    def close_page(self, page):
+        """The page has closed. Stop, disconnect, and go back to the simulator."""
+        if page == self.page:
+            self.page = None
+            self.let_go()
+
+    def let_go(self):
+        """Stop and disconnect everything, and go back to the simulator."""
+        for rover in self.rovers.values():
+            try:
+                self._leave(rover)
+            except Exception as error:
+                log.warning("Problem while letting go of the rover: %r", error)
+        self.mode = "simulator"
+
+    @staticmethod
+    def _leave(rover):
+        """Disconnect, unless the connection was lost: that warning must stay up."""
+        if rover.status()["connection"] != "lost":
+            rover.disconnect()  # this stops the motors first
+
+    def hub_is_off(self):
+        """You have confirmed the hub is off, so the warning can go."""
+        self.rovers["real"].disconnect()
+        self.note("manual", "You confirmed the hub is off")
+
+    def set_mode(self, mode):
+        def work():
+            if mode != self.mode:
+                self._leave(self.rover)
+                self.mode = mode
+        self.act("changing mode", work)
+
+    def connect(self):
+        page = self.page
+        rover = self.rover
+
+        def work():
+            if self.mode == "real":
+                log.info("Asking macOS for Bluetooth. If Python quits here, "
+                         "see Troubleshooting in README.md.")
+            rover.connect()
+            if self.page != page:  # the page closed while we were connecting
+                rover.disconnect()
+                return
+            self.note("manual", "Connected")
+        self.act("connecting", work)
+
+    def disconnect(self):
+        def work():
+            self.rover.disconnect()
+            self.note("manual", "Disconnected")
+        self.act("disconnecting", work)
+
+    def blink(self):
+        def work():
+            self.rover.blink_light()
+            self.note("manual", "Blinked the light")
+        self.act("blinking the light", work)
+
+    def stop(self):
+        """STOP does not wait for its turn, so it works during anything else."""
+        self.rover.stop()
+        self.note("manual", "Stop")
+
+    def status(self, last_id=0):
+        return {
+            "mode": self.mode,
+            "doing": self.doing,
+            "may_be_moving": self.rovers["real"].status()["connection"] == "lost",
+            "log": self.entries_after(last_id),
+            **self.rover.status(),
+        }
+
+    # ---- the watchdog -------------------------------------------------------
+
+    def check(self):
+        """Runs twice a second in the background, looking for trouble."""
+        connection = self.rover.status()["connection"]
+
+        lost = self.rovers["real"].status()["connection"] == "lost"
+        if lost and not self._was_lost:
+            self.note("error", "Bluetooth connection lost")
+        self._was_lost = lost
+
+        silent_for = time.monotonic() - self.last_heard
+        if self.page and connection == "connected" and silent_for > PAGE_TIMEOUT:
+            log.warning("The page has gone quiet, so the motors were told to stop.")
+            self.last_heard = time.monotonic()  # check again in a few seconds
+            self.rover.stop()
+
+    def watch(self):
+        while True:
+            time.sleep(0.5)
+            try:
+                self.check()
+            except Exception as error:
+                log.warning("Watchdog problem: %r", error)
+
+
+def make_app(control, port=PORT):
+    """Build the web server. The tests call this with a pretend rover."""
+    app = Flask(__name__)
+    our_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    our_origins = {f"http://{host}" for host in our_hosts}
+
+    # ---- keeping other websites out -----------------------------------------
+
+    @app.before_request
+    def refuse_other_websites():
+        # Another site could point its own name at 127.0.0.1, so check the name.
+        if request.host not in our_hosts:
+            return problem("This page only works at its own address.", 403)
+        # Browsers say which site a request came from.
+        origin = request.headers.get("Origin")
+        if origin is not None and origin not in our_origins:
+            return problem("Requests from other websites are refused.", 403)
+        if request.path.startswith("/api/"):
+            # Other sites cannot add this header, so it proves the page is ours.
+            page = request.headers.get("X-Rover-Page")
+            if not page:
+                return problem("Requests from other websites are refused.", 403)
+            # Any of our pages may press STOP. Only the newest may do more.
+            if request.path not in ("/api/hello", "/api/bye", "/api/stop"):
+                if page != control.page:
+                    return problem("The rover page is open somewhere else.", 409, taken_over=True)
+                control.last_heard = time.monotonic()
+
+    @app.after_request
+    def add_safety_headers(response):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+            "img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+            "frame-ancestors 'none'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def problem(message, code, **extra):
+        response = jsonify(ok=False, message=message, **extra)
+        response.status_code = code
+        return response
+
+    @app.errorhandler(Exception)
+    def something_failed(error):
+        if isinstance(error, HTTPException):
+            return problem(error.description, error.code)
+        if isinstance(error, Busy):
+            return problem(str(error), 409)
+        log.error("Unexpected problem: %r", error)
+        control.note("error", str(error) or type(error).__name__)
+        return problem(str(error) or type(error).__name__, 500)
+
+    # ---- the page -----------------------------------------------------------
+
+    @app.get("/")
+    def page():
+        return app.send_static_file("index.html")
+
+    @app.post("/api/hello")
+    def hello():
+        control.open_page(request.headers["X-Rover-Page"])
+        return jsonify(ok=True)
+
+    @app.post("/api/bye")
+    def bye():
+        control.close_page(request.headers["X-Rover-Page"])
+        return jsonify(ok=True)
+
+    @app.get("/api/status")
+    def status():
+        return jsonify(ok=True, **control.status(request.args.get("after", 0, type=int)))
+
+    @app.post("/api/mode")
+    def mode():
+        wanted = (request.get_json(silent=True) or {}).get("mode")
+        if wanted not in control.rovers:
+            return problem("The mode must be simulator or real.", 400)
+        control.set_mode(wanted)
+        return jsonify(ok=True)
+
+    @app.post("/api/connect")
+    def connect():
+        try:
+            control.connect()
+        except Busy:
+            raise
+        except Exception as error:
+            advice = connection_help(error)
+            log.warning("Could not connect: %r", error)
+            control.note("error", advice["title"])
+            return jsonify(ok=False, message=advice["title"], help=advice)
+        return jsonify(ok=True)
+
+    @app.post("/api/disconnect")
+    def disconnect():
+        control.disconnect()
+        return jsonify(ok=True)
+
+    @app.post("/api/blink")
+    def blink():
+        control.blink()
+        return jsonify(ok=True)
+
+    @app.post("/api/hub-is-off")
+    def hub_is_off():
+        control.hub_is_off()
+        return jsonify(ok=True)
+
+    @app.post("/api/stop")
+    def stop():
+        was_connected = control.rover.status()["connection"] == "connected"
+        try:
+            control.stop()
+        except Exception as error:
+            log.error("STOP failed: %r", error)
+            control.note("error", f"Stop failed: {error}")
+            # "danger" tells the page to say: switch the hub off by hand.
+            return problem(str(error), 502, danger=was_connected)
+        return jsonify(ok=True)
+
+    return app
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide a line per request
+
+    control = Control(real=Rover(), simulator=SimRover())
+    address = f"http://{HOST}:{PORT}"
+    try:
+        # threaded=True gives every request its own thread, so a slow action
+        # such as connecting never holds up STOP.
+        server = make_server(HOST, PORT, make_app(control), threaded=True)
+    except (OSError, SystemExit):
+        sys.exit(f"Port {PORT} is already in use. Is the rover page already running in another window?")
+
+    # Treat "quit" and "terminal window closed" the same as Ctrl+C.
+    def interrupt(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGHUP, interrupt)
+
+    threading.Thread(target=control.watch, daemon=True).start()
+    print(f"\n  Rover page: {address}\n  Press Ctrl+C here to stop.\n")
+    if "--no-browser" not in sys.argv:
+        webbrowser.open(address)
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        # Ignore a second Ctrl+C, so it cannot interrupt the stop command.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        print("\n  Stopping the motors and disconnecting...")
+        control.let_go()
+        print("  Done.")
+
+
+if __name__ == "__main__":
+    main()
