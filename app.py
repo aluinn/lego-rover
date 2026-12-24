@@ -329,11 +329,11 @@ def main():
     except (OSError, SystemExit):
         sys.exit(f"Port {PORT} is already in use. Is the rover page already running in another window?")
 
-    # Treat "quit" and "terminal window closed" the same as Ctrl+C.
+    # Treat Ctrl+C, "quit" and "terminal window closed" all the same way.
     def interrupt(*_):
         raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interrupt)
-    signal.signal(signal.SIGHUP, interrupt)
+    for ending in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(ending, interrupt)
 
     threading.Thread(target=control.watch, daemon=True).start()
     print(f"\n  Rover page: {address}\n  Press Ctrl+C here to stop.\n")
@@ -346,7 +346,8 @@ def main():
         pass
     finally:
         # Ignore a second Ctrl+C, so it cannot interrupt the stop command.
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        for ending in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(ending, signal.SIG_IGN)
         print("\n  Stopping the motors and disconnecting...")
         control.let_go()
         print("  Done.")
