@@ -33,7 +33,7 @@ pip install -r requirements.txt
 ### Add the mini model (optional)
 
 Our own tiny language model runs on this Mac, free and offline. It needs PyTorch, which takes about
-half a gigabyte of disk space:
+700 MB of disk space:
 
 ```bash
 pip install -r requirements-mini.txt
@@ -148,6 +148,9 @@ If Claude cannot be reached, that try is saved as an error and not scored.
 
 - The last two rows look for a question mark or words such as "can't", so read the replies as well.
 - The simulator moves exactly as told. This tests understanding, not real driving.
+- Claude helped write the instructions, and also the word lists that the mini model's training sentences
+  are made from. No test wording may be used for training, and a test checks that. But people who have seen
+  neither will word things in other ways, so a fairer test would use instructions written by them.
 - This is a small test. Small differences may be luck.
 - The baseline and the mini model give the same answer every time, so repeating them adds no certainty.
 
