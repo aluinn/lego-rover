@@ -15,7 +15,6 @@ import uuid
 import webbrowser
 from collections import deque
 
-import anthropic
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
@@ -24,7 +23,7 @@ import config
 from calibration import Calibration, CalibrationError
 from help_text import KEY_HELP, connection_help, model_problem
 from history import History
-from pilot import REPLY_SECONDS, Cancelled, Pilot
+from pilot import Cancelled, NoKey, Pilot, make_client
 from rover import Rover
 from safety import MoveRefused
 from sim import SimRover
@@ -41,21 +40,6 @@ log = logging.getLogger("rover.app")
 
 class Busy(Exception):
     """Something else is already using the rover."""
-
-
-class NoKey(Exception):
-    """There is no API key, so the language model cannot be used."""
-
-
-def make_client():
-    """Connect to Claude with your API key."""
-    key = config.api_key()
-    if key is None:
-        raise NoKey("The language model needs an API key.")
-    if not key.isascii() or not key.isprintable() or " " in key:
-        # Check here, because an error message further on could contain the key.
-        raise NoKey("That does not look like an API key. Copy and paste it again.")
-    return anthropic.Anthropic(api_key=key, timeout=REPLY_SECONDS)
 
 
 class Control:

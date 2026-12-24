@@ -12,6 +12,9 @@ import json
 import queue
 import threading
 
+import anthropic
+
+import config
 from safety import (
     MAX_CM,
     MAX_DEGREES,
@@ -108,6 +111,21 @@ class PilotError(Exception):
     """The plan had to end early. The message says why, in plain English."""
 
 
+class NoKey(Exception):
+    """There is no API key, so the language model cannot be used."""
+
+
+def make_client():
+    """Connect to Claude with your API key."""
+    key = config.api_key()
+    if key is None:
+        raise NoKey("The language model needs an API key.")
+    if not key.isascii() or not key.isprintable() or " " in key:
+        # Check here, because an error message further on could contain the key.
+        raise NoKey("That does not look like an API key. Copy and paste it again.")
+    return anthropic.Anthropic(api_key=key, timeout=REPLY_SECONDS)
+
+
 class Pilot:
     """One rover, and the conversation with the model that drives it."""
 
@@ -115,6 +133,7 @@ class Pilot:
         self.rover = rover
         self._messages = []
         self._moves = 0
+        self.tokens = {"input": 0, "output": 0}  # used by the last instruction
 
     def forget(self):
         """Start a new conversation next time."""
@@ -136,6 +155,7 @@ class Pilot:
         if len(self._messages) > KEEP_MESSAGES:
             self.forget()
         self._moves = 0
+        self.tokens = {"input": 0, "output": 0}
         self._messages.append({"role": "user", "content": instruction})
         try:
             return self._loop(client, model, tell, may_move, cancelled)
@@ -149,6 +169,9 @@ class Pilot:
             # Everything goes back exactly as it came, including the model's
             # thinking. The API refuses a conversation that has been edited.
             self._messages.append({"role": "assistant", "content": reply.content})
+
+            self.tokens["input"] += reply.usage.input_tokens
+            self.tokens["output"] += reply.usage.output_tokens
 
             words = "".join(block.text for block in reply.content if block.type == "text").strip()
             usage = {

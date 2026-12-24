@@ -50,6 +50,14 @@ def test_forward_then_right():
     ]
 
 
+def test_it_counts_the_tokens_of_every_reply():
+    flight = Flight(("forward", {"cm": 30}), "Done.", "Hello.")
+    flight.follow()
+    assert flight.pilot.tokens == {"input": 200, "output": 40}
+    flight.follow()
+    assert flight.pilot.tokens == {"input": 100, "output": 20}
+
+
 def test_each_result_goes_back_before_the_next_move():
     flight = Flight(("forward", {"cm": 30}), ("backward", {"cm": 10}), "Done.")
     flight.follow()
