@@ -20,6 +20,22 @@ There is also a simulator, so you can try it without the rover.
 A box is only ticked after a person has tried that phase and said it works.
 The automated tests use a fake hub, so they cannot show that real hardware works.
 
+## The rover
+
+This page is made for the **Orion rover**, built from one LEGO Boost set (17101). The control page draws it
+from above, to scale, from the measurements in its building instructions.
+
+| | |
+| --- | --- |
+| Size | 20 cm long, 12.6 cm wide |
+| Drives on | Two tracks, one for each motor: A on the left, B on the right |
+| Front | The low end with the distance sensor. The eyes on the head are only for looks |
+| Distance sensor | Plugs into port D, on the right. Port C stays empty |
+| Off switch | The green button, between the blue deck and the head |
+
+The pictures show the design, not what is plugged in. **Attached devices** on the page lists what the hub
+really reports. Another Boost rover with two drive motors works too, but the pictures will not match it.
+
 ## Set it up (once)
 
 You need Python 3.10 or newer. This was built with Python 3.12.
@@ -246,6 +262,9 @@ There are three short test drives, and each one asks what you saw:
 2. **Distance:** it tries to go 30 cm. How far did it really go?
 3. **Turn:** it tries to turn right by half a turn. Which way did it go, and how far?
 
+The Orion rover's instructions expect the first distance test to stop near 27 cm, and the first turn to go
+well past half a turn, up to about 280°. That is normal. Type the whole angle you measured.
+
 Then press **Save**. The settings go in `config.json`, which stays on your Mac. Delete that file to
 start again, or change `speed` in it (percent, 40 at most).
 
@@ -254,6 +273,9 @@ start again, or change `speed` in it (percent, 40 at most).
 The simulator's position is exact. The real rover cannot measure where it is, so its map is an
 estimate from how far the wheels have turned. Wheels slip, so it drifts. Press **Reset path** to
 make the rover's current position the new starting point.
+
+The rover on the map is the right size for the grid. Its position is the point it turns around, midway
+between the wheels of its tracks. That point is worked out from the design, not measured.
 
 ### The log
 
@@ -343,7 +365,8 @@ python -m pytest
 | `history.py` | Writes the log files |
 | `hub_link.py` | The Bluetooth connection |
 | `help_text.py` | Plain-English help when connecting or the language model fails |
-| `static/` | The page: HTML, CSS, JavaScript and fonts |
+| `static/` | The page: HTML, CSS, JavaScript, pictures and fonts |
+| `static/rover.js` | Draws the rover from above, for the map and the small pictures |
 | `tests/` | The tests, including a fake hub |
 
 ## Notes
@@ -358,6 +381,10 @@ AttributeError: module 'bleak' has no attribute 'discover'
 
 So pylgbst still handles the hub, motors, light and sensors, and `hub_link.py` replaces only the
 Bluetooth part. It also adds time limits and notices dropped connections, which the original does not.
+
+**Rover pictures:** `static/orion-rover.png` comes from the Orion rover's building instructions, and
+`static/rover.js` was drawn from them. The part shapes are from the [LDraw Parts Library](https://www.ldraw.org),
+used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 **Fonts:** Newsreader, Geist and Geist Mono are used under the SIL Open Font License. The licences
 are in `static/fonts/`.
