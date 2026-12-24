@@ -161,14 +161,21 @@
         <section class="panel" aria-labelledby="instruction-title">
           <div class="panel-head">
             <span id="instruction-title">Instruction</span>
-            <span class="panel-status is-muted">Not built yet</span>
+            <span class="panel-status is-muted" id="instruction-status" aria-live="polite"></span>
           </div>
           <div class="panel-body instruction">
-            <textarea id="instruction" rows="2" disabled aria-label="Instruction for the rover"
+            <textarea id="instruction" rows="2" maxlength="500" disabled aria-label="Instruction for the rover"
               placeholder="go forward 30 cm, then turn right"></textarea>
-            <div class="instruction-row">
-              <label class="check"><input type="checkbox" disabled><span>Approve each move</span></label>
-              <button type="button" class="button" disabled>Send</button>
+            <div class="instruction-row" id="send-row">
+              <label class="check"><input type="checkbox" id="approve-moves"><span>Approve each move</span></label>
+              <button type="button" class="button" id="send" disabled>Send</button>
+            </div>
+            <!-- Shown instead of the row above while a move waits for you. "No" is
+                 where Send was, so a double click on Send cannot approve a move. -->
+            <div class="instruction-row" id="question-row" role="group" aria-label="Approve this move?" hidden>
+              <p class="question"><span id="question-command"></span><span id="question-words"></span></p>
+              <button type="button" class="button" id="approve">Approve</button>
+              <button type="button" class="button" id="refuse" aria-label="No, do not make this move">No</button>
             </div>
           </div>
         </section>
