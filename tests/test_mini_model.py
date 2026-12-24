@@ -2,7 +2,7 @@
 
 import pytest
 
-torch = pytest.importorskip("torch", reason="pip install -r requirements-mini.txt")
+torch = pytest.importorskip("torch", reason="pip install -r requirements.txt")
 
 import mini_model
 import mini_train
