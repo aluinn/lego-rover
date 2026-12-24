@@ -18,7 +18,10 @@ from pathlib import Path
 INSTRUCTIONS_FILE = Path(__file__).parent / "instructions.json"        # the 20 main ones
 EXTRA_FILE = Path(__file__).parent / "instructions_extra.json"         # 40 more, in other words
 
-CLOSE_ENOUGH = 1  # cm or degrees
+# How close each step must be to count: this many cm or degrees, or this share of
+# the step, whichever is bigger.
+EXACT = {"drive": (1, 0), "turn": (1, 0)}        # the simulator goes exactly where it is told
+BY_HAND = {"drive": (2, 0.1), "turn": (5, 0.1)}  # a real rover, measured with a tape measure
 
 # Any of these in a reply counts as saying "I can't".
 CANNOT = (
@@ -60,19 +63,22 @@ def from_text(text):
     return [(way, float(amount)) for way, amount in steps]
 
 
-def _same(journey, wanted):
-    return len(journey) == len(wanted) and all(
-        way == wanted_way and abs(amount - wanted_amount) <= CLOSE_ENOUGH
-        for (way, amount), (wanted_way, wanted_amount) in zip(journey, wanted)
-    )
+def _same(journey, wanted, close):
+    if [way for way, _ in journey] != [way for way, _ in wanted]:
+        return False
+    for (way, amount), (_, wanted_amount) in zip(journey, wanted):
+        least, share = close["drive" if way in ("forward", "backward") else "turn"]
+        if abs(amount - wanted_amount) > max(least, share * wanted_amount):
+            return False
+    return True
 
 
-def score(instruction, moves, reply):
+def score(instruction, moves, reply, close=EXACT):
     """Returns True or False, and the reason in a few words."""
     journey = add_up(moves)
 
     if instruction["should"] == "move":
-        if any(_same(journey, from_text(accepted)) for accepted in instruction["accept"]):
+        if any(_same(journey, from_text(accepted), close) for accepted in instruction["accept"]):
             return True, "Did what was asked"
         return False, "Did something else" if journey else "Did not move"
 
