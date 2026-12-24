@@ -230,3 +230,26 @@ def test_stops_if_the_sensor_is_unplugged_during_a_move():
     rover.read_distance = lambda: None
     thread.join(timeout=1)
     assert "sensor stopped working" in results[0].message
+
+
+# ---- plans that are called off -------------------------------------------------------
+
+def test_a_move_that_is_not_wanted_never_starts_the_motors():
+    rover = make_rover()
+    begun = []
+    rover._begin = lambda kind, amount: begun.append(amount)
+    for move in (rover.forward, rover.backward, rover.turn):
+        result = move(20, still_wanted=lambda: False)
+        assert result.moved == 0 and not result.finished and "STOP" in result.message
+    assert begun == []
+
+
+def test_a_move_stops_when_it_is_no_longer_wanted():
+    rover = make_rover(cm_per_second=20)
+    wanted = threading.Event()
+    wanted.set()
+    thread, results = in_background(lambda: rover.forward(50, still_wanted=wanted.is_set))
+    assert wait_until(lambda: rover.status()["y"] > 1)
+    wanted.clear()
+    thread.join(timeout=1)
+    assert 0 < results[0].moved < 50
