@@ -73,10 +73,12 @@ a.text-button { text-decoration: none; }
 @media (max-width: 640px) {
   .scores { grid-template-columns: minmax(0, 1fr); }
   .chart-panel { grid-column: auto; }
-  .chart-panel .panel-head { flex-direction: column; gap: 6px; }
+  .chart-panel .panel-head, .table-head { flex-direction: column; gap: 6px; }
+  .legend { flex-wrap: wrap; gap: 4px 16px; }
   .chart-group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   select { width: 100%; height: 44px; }
   .row { grid-template-columns: 24px minmax(0, 1fr) 36px 44px 56px; gap: 8px; }
   .row .type, .row-head span:nth-child(3) { display: none; }
+  .score { word-spacing: -4px; }  /* three scores must fit side by side */
   .tries { padding-left: 16px; }
 }
