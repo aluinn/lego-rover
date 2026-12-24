@@ -8,6 +8,7 @@ import csv
 import pytest
 
 import evaluate
+import mini_pilot
 import results
 from fake_claude import FakeClaude
 from mini_pilot import NoMiniModel
@@ -94,6 +95,15 @@ def test_every_try_starts_afresh(tmp_path):
 def test_the_mini_model_drives_within_the_same_limits(tmp_path, number, code, result, did, reply):
     (line,) = run(tmp_path, pick(number), drivers=["mini"], mini=code)
     assert (line["result"], line["did"], line["reply"], line["model"]) == (result, did, reply, "mini-test")
+
+
+def test_typing_to_the_mini_model(monkeypatch, capsys):
+    typed = iter(["go on a little way", ""])
+    monkeypatch.setattr("builtins.input", lambda question: next(typed))
+    monkeypatch.setattr(mini_pilot, "load", lambda: (PretendMini("f50 f20 r90"), {"name": "mini-test", "parameters": 5}))
+    mini_pilot.chat()
+    printed = capsys.readouterr().out
+    assert "Model wrote: f50 f20 r90" in printed and "forward 70, right 90" in printed and "Done." in printed
 
 
 def test_a_plan_that_breaks_down_counts_as_a_fail(tmp_path):
