@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0b0d">
+  <title>Rover results · Orion Cognition</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/Newsreader-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/results.css">
+  <script src="/static/results.js" defer></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 100 140" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-opacity="0.4" stroke-width="2.5">
+            <path d="M50 12 30 35M50 12 69 38M30 35 42 73M69 38 58 67M42 73 50 70M50 70 58 67M42 73 35 113M58 67 73 108"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="50" cy="12" r="4"/>
+            <circle cx="30" cy="35" r="5.4"/>
+            <circle cx="69" cy="38" r="4.5"/>
+            <circle cx="42" cy="73" r="4.5"/>
+            <circle cx="50" cy="70" r="4.5"/>
+            <circle cx="58" cy="67" r="4.4"/>
+            <circle cx="35" cy="113" r="4.4"/>
+          </g>
+          <circle class="logo-accent" cx="73" cy="108" r="6"/>
+        </svg>
+        <span>Orion Cognition</span>
+      </div>
+      <div class="header-status" role="status">
+        <span class="status is-on" id="page-status"><i class="dot"></i><span>Results</span></span>
+      </div>
+      <!-- The rover may still be driving in the other tab, so STOP is here too. -->
+      <button type="button" class="stop" id="stop">STOP</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Physical AI · Results</p>
+        <h1>How well does it follow instructions?</h1>
+      </div>
+      <div class="connect-bar">
+        <div class="switch" id="mode-switch" role="group" aria-label="Which results to show">
+          <button type="button" data-mode="simulator" aria-pressed="true"><i class="dot"></i>Simulator</button>
+          <button type="button" data-mode="real" aria-pressed="false"><i class="dot"></i>Real rover</button>
+        </div>
+        <select id="run" aria-label="Which evaluation to show" hidden></select>
+      </div>
+    </section>
+
+    <p class="results-warning" id="warning" role="alert" hidden></p>
+
+    <section class="panel" id="empty" hidden>
+      <div class="panel-head"><span id="empty-title"></span></div>
+      <div class="panel-body">
+        <p id="empty-text"></p>
+        <code id="empty-command" hidden></code>
+      </div>
+    </section>
+
+    <div class="results" id="results" hidden>
+      <section class="scores">
+        <div class="panel">
+          <div class="panel-head">
+            <span>Language model</span><span class="panel-status" id="model-name"></span>
+          </div>
+          <div class="panel-body reading">
+            <p class="value" id="model-value"></p>
+            <p class="caption" id="model-caption"></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>Keyword baseline</span><span class="panel-status is-muted">No model</span></div>
+          <div class="panel-body reading">
+            <p class="value is-baseline" id="baseline-value"></p>
+            <p class="caption" id="baseline-caption"></p>
+          </div>
+        </div>
+        <figure class="panel chart-panel">
+          <figcaption class="panel-head">
+            <span>Tries passed, by type of instruction</span>
+            <span class="legend" id="legend"></span>
+          </figcaption>
+          <div class="panel-body chart" id="chart"></div>
+        </figure>
+      </section>
+
+      <section class="panel" aria-labelledby="table-title">
+        <div class="panel-head">
+          <span id="table-title">Every instruction</span>
+          <span class="panel-status is-muted">Open one to see every try</span>
+        </div>
+        <div class="row row-head" aria-hidden="true">
+          <span>No.</span><span>Instruction</span><span>Type</span><span>Model</span><span>Baseline</span>
+        </div>
+        <div id="instructions"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="method-title">
+        <div class="panel-head">
+          <span id="method-title">How to read this</span>
+          <a class="text-button is-accent" id="download" download>Raw CSV</a>
+        </div>
+        <ul class="panel-body method">
+          <li>Scores come from ordinary code that checks what the rover did, not what the model said it did.</li>
+          <li>Ambiguous instructions pass if the rover stays still and the reply asks a question. Impossible
+            ones pass if it stays still and the reply says it can't. That is a check for certain words,
+            so read the replies too.</li>
+          <li id="method-mode"></li>
+          <li>Twenty instructions tried a few times is a small test. Small differences may be luck.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+</body>
+</html>
