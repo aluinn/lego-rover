@@ -13,6 +13,7 @@ let lastEntry = 0;          // the newest log entry we have shown
 let latest = null;          // the newest status report
 let shownNotice = null;     // what the notice panel is showing, if anything
 let takenOver = false;      // true if the rover page was opened somewhere else
+let held = null;            // the drive button or arrow key being held, if any
 
 /* ---- talking to the server ---------------------------------------------- */
 
@@ -42,7 +43,7 @@ async function poll() {
   } catch {
     showServerGone();
   }
-  if (askedAs === pageId) setTimeout(poll, latest?.doing ? 150 : 500);
+  if (askedAs === pageId) setTimeout(poll, latest?.doing || held ? 80 : 400);
 }
 
 /* ---- buttons -------------------------------------------------------------- */
@@ -52,6 +53,7 @@ async function press(path, body) {
     const answer = await send("POST", path, body);
     if (answer.taken_over) return showTakenOver();
     if (answer.help) showHelp(answer.help);
+    if (answer.danger) showStopFailed(answer.message);
     return answer;
   } catch {
     showServerGone();
@@ -76,33 +78,181 @@ $("hub-is-off").addEventListener("click", async () => {
 });
 $("notice-close").addEventListener("click", hideNotice);
 
-$("mode-switch").addEventListener("change", (event) => {
+$("mode-switch").addEventListener("click", (event) => {
+  const mode = event.target.closest("button")?.dataset.mode;
+  if (!mode || mode === latest?.mode) return;
   if (shownNotice !== "moving") hideNotice();
-  press("/api/mode", { mode: event.target.value });
+  press("/api/mode", { mode });
 });
+$("reset-path").addEventListener("click", () => press("/api/reset-path"));
 
-$("stop").addEventListener("click", async () => {
+async function stop() {
+  letGo();
   try {
     const answer = await send("POST", "/api/stop");
-    if (answer.danger) {
-      showNotice("stop-failed", {
-        error: true,
-        kind: "Stop failed",
-        title: "STOP may not have reached the rover",
-        reason: answer.message,
-        steps: ["Switch the hub off now: hold its green button until the light goes out."],
-      });
-    }
+    if (answer.danger) showStopFailed(answer.message);
   } catch {
     showServerGone();
   }
-});
+}
+$("stop").addEventListener("click", stop);
 
 // Grey out the buttons at once, without waiting for the next status report.
 function setDoing(doing) {
   if (!latest) return;
   latest.doing = doing;
   showConnection(latest);
+}
+
+/* ---- hold to drive --------------------------------------------------------- */
+
+// The page only says "this is being held" and "it was let go". Python decides
+// how far the rover may go, and stops it by itself if we go quiet.
+
+function startHolding(button) {
+  if (held || button.disabled) return;
+  held = { button, press: crypto.randomUUID() };
+  button.classList.add("is-held");
+  press("/api/hold", { press: held.press, direction: button.dataset.direction });
+}
+
+function letGo() {
+  if (!held) return;
+  const { button, press: id } = held;
+  held = null;
+  button.classList.remove("is-held");
+  send("POST", "/api/release", { press: id }).catch(showServerGone);
+}
+
+const keys = [...document.querySelectorAll(".key")];
+for (const key of keys) {
+  key.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    key.setPointerCapture(event.pointerId); // so we hear the release anywhere
+    startHolding(key);
+  });
+  key.addEventListener("pointerup", letGo);
+  key.addEventListener("pointercancel", letGo);
+  key.addEventListener("lostpointercapture", letGo);
+  key.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+const ARROWS = { ArrowUp: "forward", ArrowDown: "backward", ArrowLeft: "left", ArrowRight: "right" };
+
+const isTyping = (target) => target.matches?.("textarea, select, input:not([type=checkbox])");
+
+window.addEventListener("keydown", (event) => {
+  if (isTyping(event.target)) return;
+
+  if (event.key === " ") {
+    event.preventDefault();         // no scrolling, and no pressing a button
+    if (!event.repeat) stop();
+    return;
+  }
+
+  const direction = ARROWS[event.key];
+  if (!direction || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest?.("#log")) return; // arrow keys scroll the log there
+  const button = keys.find((key) => key.dataset.direction === direction);
+  if (button.disabled) return;
+  event.preventDefault();
+  if (event.repeat || held) return;
+  startHolding(button);
+  if (held) held.key = event.key;
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.key === " " && !isTyping(event.target)) event.preventDefault();
+  if (held?.key === event.key) letGo();
+});
+
+// If the page loses focus we would never hear the key come up, so let go now.
+window.addEventListener("blur", letGo);
+document.addEventListener("visibilitychange", () => { if (document.hidden) letGo(); });
+
+/* ---- calibration ----------------------------------------------------------- */
+
+const CALIBRATION_STEPS = {
+  direction: {
+    title: "Which way is forward?",
+    text: "Put the rover on the floor with half a metre clear in front and behind. It will try to go forward 10 cm. If it has a distance sensor, the end the sensor points to is the front.",
+    test: "Drive the test",
+  },
+  distance: {
+    title: "How far does it go?",
+    text: "Mark where the front of the rover is. It will try to go forward 30 cm. Then measure how far it really went.",
+    test: "Drive 30 cm",
+  },
+  turn: {
+    title: "How far does it turn?",
+    text: "Line the rover up with a straight edge, such as a floorboard. It will try to turn right by half a turn.",
+    test: "Turn right 180°",
+  },
+  finished: {
+    title: "Save these settings?",
+    text: "They are already in use, so you can check them first.",
+  },
+};
+let shownStep = null;
+
+$("calibrate").addEventListener("click", () => press("/api/calibration/open"));
+$("calibration-close").addEventListener("click", () => press("/api/calibration/close"));
+$("calibration-test").addEventListener("click", () => {
+  setDoing("calibrating");
+  calibrate("test");
+});
+$("calibration-save").addEventListener("click", () => calibrate("save"));
+$("ask-distance").addEventListener("submit", (event) => {
+  event.preventDefault();
+  calibrate("answer", { amount: $("measured-cm").valueAsNumber });
+});
+$("calibration").addEventListener("click", (event) => {
+  const { saw, repeat } = event.target.dataset;
+  if (repeat) calibrate("repeat", { step: repeat });
+  if (saw) calibrate("answer", { saw, amount: $("measured-degrees").valueAsNumber });
+});
+
+async function calibrate(action, body) {
+  const answer = await press(`/api/calibration/${action}`, body);
+  // Explain an answer the server could not use.
+  if (answer && !answer.ok) $("calibration-message").textContent = answer.message;
+}
+
+function showCalibration({ calibration, doing }) {
+  $("calibration").hidden = !calibration;
+  if (!calibration) {
+    shownStep = null;
+    return;
+  }
+  const { step, tested, message } = calibration;
+  const words = CALIBRATION_STEPS[step];
+  const now = `${step} ${tested} ${message}`;
+  if (now !== shownStep) {
+    // Only when something changed, so an explanation is not wiped at once.
+    $("calibration-message").textContent = message;
+    if (step !== shownStep?.split(" ")[0]) {
+      $("measured-cm").value = "";
+      $("measured-degrees").value = "";
+    }
+    shownStep = now;
+  }
+  $("calibration-step").textContent = step === "finished" ? "Finished" : `Step ${calibration.number} of 3`;
+  $("calibration-title").textContent = words.title;
+  $("calibration-text").textContent = words.text;
+  $("calibration-test").hidden = !words.test;
+  $("calibration-test").textContent = tested ? "Do it again" : words.test ?? "";
+  $("ask-direction").hidden = !(step === "direction" && tested);
+  $("ask-distance").hidden = !(step === "distance" && tested);
+  $("ask-turn").hidden = !(step === "turn" && tested);
+  $("ask-save").hidden = step !== "finished";
+
+  $("setting-cm").textContent = `${calibration.cm_per_wheel_turn} cm`;
+  $("setting-degrees").textContent = `${calibration.degrees_per_wheel_turn}°`;
+  $("setting-left").textContent = `Motor ${calibration.left_motor}`;
+  $("setting-reversed").textContent =
+    [calibration.reverse_a && "A", calibration.reverse_b && "B"].filter(Boolean).join(" and ") || "None";
+
+  for (const button of $("calibration").querySelectorAll("button")) button.disabled = Boolean(doing);
 }
 
 /* ---- showing the status --------------------------------------------------- */
@@ -120,6 +270,7 @@ function show(status) {
   showConnection(status);
   showReadings(status);
   showLog(status);
+  showCalibration(status);
   drawMap(status);
 
   if (status.may_be_moving) showMayBeMoving();
@@ -131,7 +282,7 @@ function setStatus(id, text, look) {
   $(id).lastElementChild.textContent = text;
 }
 
-function showConnection({ mode, connection, doing }) {
+function showConnection({ mode, connection, doing, calibration, calibrated }) {
   const connected = connection === "connected";
   const connecting = doing === "connecting";
 
@@ -140,11 +291,24 @@ function showConnection({ mode, connection, doing }) {
   else setStatus("connection-status", CONNECTION_NAMES[connection],
     { connected: "is-on", lost: "is-error" }[connection]);
 
-  document.querySelector(`#mode-switch input[value="${mode}"]`).checked = true;
-  $("mode-switch").disabled = Boolean(doing);
+  for (const button of $("mode-switch").children) {
+    button.setAttribute("aria-pressed", button.dataset.mode === mode);
+    button.disabled = Boolean(doing);
+  }
   $("connect").disabled = connected || Boolean(doing);
   $("disconnect").disabled = !connected || Boolean(doing);
   $("blink").disabled = !connected || Boolean(doing);
+  $("reset-path").disabled = Boolean(doing);
+
+  // Never disable a button while it is held, or we would miss the release.
+  const canDrive = connected && !calibration && !doing;
+  for (const key of keys) key.disabled = !canDrive && held?.button !== key;
+  const canCalibrate = mode === "real" && connected;
+  $("calibrate").hidden = !canCalibrate;
+  $("calibrate").disabled = Boolean(doing || calibration);
+  $("calibrate").textContent = calibrated ? "Calibrate" : "Calibrate first";
+  $("manual-status").hidden = canCalibrate;
+  $("manual-status").textContent = connected ? "Space = STOP" : "Connect first";
 
   $("map-title").textContent = mode === "real" ? "Estimated path" : "Map · from above";
   $("log-status").textContent = MODE_NAMES[mode];
@@ -155,7 +319,7 @@ function setValue(id, text, isEmpty) {
   $(id).classList.toggle("is-empty", isEmpty);
 }
 
-function showReadings({ mode, connection, battery, devices }) {
+function showReadings({ mode, connection, battery, devices, distance }) {
   const connected = connection === "connected";
 
   // Battery
@@ -171,16 +335,21 @@ function showReadings({ mode, connection, battery, devices }) {
   }
 
   // Distance sensor
-  const sensorPort = devices && Object.keys(devices).find((port) => devices[port]?.includes("distance"));
+  $("distance-status").textContent = distance.cm === null ? "" : "Live";
   if (!connected) {
     setValue("distance-value", "Unknown", true);
     $("distance-caption").textContent = "Connect to look for a sensor";
-  } else if (sensorPort) {
-    setValue("distance-value", `Sensor on port ${sensorPort}`, true);
-    $("distance-caption").textContent = "Live readings come in Phase 2";
-  } else {
+  } else if (!distance.attached) {
     setValue("distance-value", "Not attached", true);
-    $("distance-caption").textContent = "No distance sensor found";
+    $("distance-caption").textContent = mode === "simulator"
+      ? "The simulator has no sensor" : "No distance sensor found";
+  } else if (distance.cm === null) {
+    setValue("distance-value", "Waiting", true);
+    $("distance-caption").textContent = "No reading from the sensor yet";
+  } else {
+    setValue("distance-value", distance.far ? "25+ cm" : `${distance.cm} cm`, false);
+    $("distance-caption").textContent = distance.far ? "Nothing near. It sees about 25 cm"
+      : distance.too_close ? "Too close to go forward" : "Roughly, to whatever is ahead";
   }
 
   // Ports A to D
@@ -193,11 +362,25 @@ function showReadings({ mode, connection, battery, devices }) {
   $("devices-status").textContent = devices ? `${attached} attached` : "";
 }
 
+// Keep the newest line in view, unless you have scrolled up to read.
+let followLog = true;
+let logTop = 0;
+function scrollLog() {
+  if (followLog) $("log").scrollTop = $("log").scrollHeight;
+}
+$("log").addEventListener("scroll", () => {
+  const box = $("log");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  if (nearBottom) followLog = true;
+  else if (box.scrollTop < logTop) followLog = false; // only you scroll upward
+  logTop = box.scrollTop;
+});
+new ResizeObserver(scrollLog).observe($("log"));
+
 function showLog({ log }) {
   if (!log.length) return;
   $("log-empty").hidden = true;
   const box = $("log");
-  const wasAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
 
   for (const entry of log) {
     const item = document.createElement("div");
@@ -212,7 +395,7 @@ function showLog({ log }) {
     box.append(item);
     lastEntry = entry.id;
   }
-  if (wasAtBottom) box.scrollTop = box.scrollHeight;
+  scrollLog();
 }
 
 /* ---- help and warnings ---------------------------------------------------- */
@@ -244,6 +427,16 @@ function showHelp(help) {
   if (shownNotice === "moving") return; // that warning matters more
   shownNotice = null;
   showNotice("help", { ...help, error: true, kind: "Connection problem" });
+}
+
+function showStopFailed(reason) {
+  showNotice("stop-failed", {
+    error: true,
+    kind: "Stop failed",
+    title: "STOP may not have reached the rover",
+    reason,
+    steps: ["Switch the hub off now: hold its green button until the light goes out."],
+  });
 }
 
 function showLooking() {
@@ -329,6 +522,7 @@ async function start() {
 // Tell the server when the page closes, so it can stop the motors.
 // "keepalive" lets the message finish after the page has gone.
 window.addEventListener("pagehide", () => {
+  held = null;
   send("POST", "/api/bye", undefined, { keepalive: true }).catch(() => {});
 });
 
