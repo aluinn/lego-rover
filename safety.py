@@ -113,16 +113,19 @@ class SafeRover:
         self.reset_path()
 
     # ---- what everything else uses ----
+    # still_wanted is optional. It is a function that says False once the move
+    # is no longer wanted, for example because the plan it was part of has been
+    # cancelled. It is checked just before the motors start, and all the way through.
 
-    def forward(self, cm):
-        return self._run("drive", check_cm(cm))
+    def forward(self, cm, still_wanted=None):
+        return self._run("drive", check_cm(cm), still_wanted)
 
-    def backward(self, cm):
-        return self._run("drive", -check_cm(cm))
+    def backward(self, cm, still_wanted=None):
+        return self._run("drive", -check_cm(cm), still_wanted)
 
-    def turn(self, degrees):
+    def turn(self, degrees, still_wanted=None):
         """Turn on the spot. Positive is right (clockwise), negative is left."""
-        return self._run("turn", check_degrees(degrees))
+        return self._run("turn", check_degrees(degrees), still_wanted)
 
     def hold(self, direction, still_held):
         """
@@ -139,7 +142,7 @@ class SafeRover:
         }
         if direction not in moves:
             raise MoveRefused("The direction must be forward, backward, left or right.")
-        return self._run(*moves[direction], still_held=still_held)
+        return self._run(*moves[direction], still_held, why_not="released")
 
     def stop(self):
         """Stop now. This also cuts short any move that is in progress."""
@@ -148,7 +151,7 @@ class SafeRover:
 
     # ---- running a move ----
 
-    def _run(self, kind, amount, still_held=None):
+    def _run(self, kind, amount, still_wanted=None, why_not="STOP was pressed"):
         """Every move by either rover goes through here."""
         stops_before = self._stops
         if self._connection != "connected":
@@ -160,8 +163,8 @@ class SafeRover:
             has_sensor = going_forward and self._look_before_moving()
 
             def reason_to_stop():
-                if still_held and not still_held():
-                    return "released"
+                if still_wanted and not still_wanted():
+                    return why_not
                 if self._stops != stops_before:
                     return "STOP was pressed"
                 if self._connection != "connected":
@@ -170,7 +173,9 @@ class SafeRover:
                     return self._look_while_moving()
                 return None
 
-            reason = None
+            reason = reason_to_stop()
+            if reason:  # it was called off before the motors started
+                return self._describe(kind, amount, 0, reason, False)
             danger = False
             try:
                 self._begin(kind, amount)
