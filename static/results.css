@@ -34,6 +34,16 @@ code {
 .is-mini-colour { background: var(--accent); }
 .is-baseline-colour { background: #6b7280; }
 
+/* ---- graphs to download ----------------------------------------------------- */
+
+.graphs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 16px; }
+.graph { display: flex; flex-direction: column; min-width: 0; }
+.graph img { display: block; width: 100%; height: auto; padding: 12px; background: #fff; }
+.graph h2 { margin: 12px 0 4px; font: 500 14px/20px var(--sans); }
+.graph p { color: var(--muted); }
+.graph-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; }
+.graph-links a { color: var(--accent); }
+
 /* ---- the instructions ------------------------------------------------------ */
 
 .row {
@@ -73,6 +83,7 @@ a.text-button { text-decoration: none; }
   .scores { grid-template-columns: minmax(0, 1fr); }
   .chart-panel { grid-column: auto; }
   .chart-panel .panel-head, .table-head { flex-direction: column; gap: 6px; }
+  .graphs { grid-template-columns: minmax(0, 1fr); }
   .legend { flex-wrap: wrap; gap: 4px 16px; }
   .chart-group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   select { width: 100%; height: 44px; }
