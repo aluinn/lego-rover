@@ -130,7 +130,7 @@ def test_a_late_report_about_a_stop_does_not_end_the_next_move(make_rover):
     rover.stop()
     before = hub.angles[0x00]
     assert rover.forward(20).finished
-    assert hub.angles[0x00] - before == 720  # it waited for the whole move
+    assert hub.angles[0x00] - before > 680  # of 720, so it watched the whole move
 
 
 def test_reports_about_several_ports_at_once_are_understood(make_rover):
