@@ -1,7 +1,9 @@
 """The web server: who may use it, STOP, and what happens when things go wrong."""
 
+import re
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -454,3 +456,21 @@ def test_only_result_files_can_be_downloaded(results_page, path):
     page, folder = results_page
     (folder.parent / "secret.csv").write_text("secret")
     assert page.get(path).status_code == 404
+
+
+@pytest.mark.parametrize("address", ["/", "/results"])
+def test_every_file_a_page_asks_for_is_there(page, address):
+    files = re.findall(r'(?:src|href)="(/static/[^"]+)"', page.get(address).get_data(as_text=True))
+    assert files
+    for file in files:
+        assert page.get(file).status_code == 200, file
+
+
+def test_the_rover_is_drawn_to_scale():
+    """The instructions say 20 cm long and 12.6 cm wide."""
+    drawing = (Path(app_module.__file__).parent / "static" / "rover.js").read_text()
+    stud = float(re.search(r"CM_PER_STUD = ([\d.]+)", drawing)[1])
+    outside_of_track = abs(float(re.search(r"track\((-[\d.]+)\)", drawing)[1]))
+    dish = re.search(r'round\("white", 0, (\d+), (\d+)\)', drawing)
+    assert 2 * outside_of_track * stud == pytest.approx(12.6, abs=0.1)
+    assert (int(dish[1]) + int(dish[2])) * stud == pytest.approx(20)
