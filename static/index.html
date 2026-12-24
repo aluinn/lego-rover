@@ -9,6 +9,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/Newsreader-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/rover.js" defer></script>
   <script src="/static/map.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
@@ -94,10 +95,13 @@
         <button type="button" class="text-button" id="calibration-close">Cancel</button>
       </div>
       <div class="notice-body">
-        <div>
-          <h2 id="calibration-title"></h2>
-          <p id="calibration-text"></p>
-          <button type="button" class="button" id="calibration-test"></button>
+        <div class="beside-rover">
+          <div>
+            <h2 id="calibration-title"></h2>
+            <p id="calibration-text"></p>
+            <button type="button" class="button" id="calibration-test"></button>
+          </div>
+          <svg data-rover="front" role="img" aria-label="The rover from above. The front is the end with the sensor"></svg>
         </div>
         <div>
           <p class="calibration-message" id="calibration-message" role="status"></p>
@@ -152,10 +156,13 @@
         <button type="button" class="text-button" id="measuring-close">Close</button>
       </div>
       <div class="notice-body">
-        <div>
-          <h2 id="measuring-title"></h2>
-          <p id="measuring-text"></p>
-          <p class="measuring-reply" id="measuring-reply"></p>
+        <div class="beside-rover">
+          <div>
+            <h2 id="measuring-title"></h2>
+            <p id="measuring-text"></p>
+            <p class="measuring-reply" id="measuring-reply"></p>
+          </div>
+          <svg data-rover="front" role="img" aria-label="The rover from above. The front is the end with the sensor"></svg>
         </div>
         <div>
           <p class="calibration-message" id="measuring-message" role="status"></p>
@@ -234,6 +241,8 @@
         </figcaption>
         <div class="map" id="map">
           <svg id="map-svg" role="img" aria-label="The rover at its starting point"></svg>
+          <img id="map-picture" src="/static/orion-rover.png" width="900" height="737" hidden
+            alt="The finished Orion rover: a white LEGO hub on two black tracks, with a blue deck, a tall head with orange eyes, and the distance sensor low at the front">
           <span class="map-label map-label-top" id="map-pose"></span>
           <span class="map-label map-label-bottom" id="map-scale"></span>
           <span class="map-label map-label-warning" id="map-warning"></span>
@@ -316,12 +325,16 @@
           <span id="devices-title">Attached devices</span>
           <span class="panel-status" id="devices-status"></span>
         </div>
-        <dl class="panel-body devices">
-          <div><dt>A</dt><dd id="device-A"></dd></div>
-          <div><dt>B</dt><dd id="device-B"></dd></div>
-          <div><dt>C</dt><dd id="device-C"></dd></div>
-          <div><dt>D</dt><dd id="device-D"></dd></div>
-        </dl>
+        <div class="panel-body devices">
+          <dl>
+            <div><dt>A</dt><dd id="device-A"></dd></div>
+            <div><dt>B</dt><dd id="device-B"></dd></div>
+            <div><dt>C</dt><dd id="device-C"></dd></div>
+            <div><dt>D</dt><dd id="device-D"></dd></div>
+          </dl>
+          <svg data-rover="ports" role="img"
+            aria-label="Where the ports are, from above: A front left, B front right, C left, D right"></svg>
+        </div>
       </section>
     </section>
   </main>
