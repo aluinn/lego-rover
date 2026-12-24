@@ -131,7 +131,6 @@ def test_missing_settings_use_the_defaults(tmp_path):
 @pytest.mark.parametrize("text", [
     "", "not json", "[1, 2]", "5", '{"speed": 90}', '{"cm_per_wheel_turn": 0}',
     '{"cm_per_wheel_turn": "big"}', '{"left_motor": "C"}', '{"reverse_a": 1}',
-    '{"model": ""}', '{"model": 5}',
 ])
 def test_damaged_settings_use_the_defaults(tmp_path, text):
     path = tmp_path / "config.json"
@@ -139,36 +138,10 @@ def test_damaged_settings_use_the_defaults(tmp_path, text):
     assert config.load(path) == config.DEFAULTS
 
 
-def test_you_can_set_only_the_model(tmp_path):
+def test_you_can_set_only_the_speed(tmp_path):
     path = tmp_path / "config.json"
-    path.write_text('{"model": "claude-haiku-5-5"}')
-    assert config.load(path) == {**config.DEFAULTS, "model": "claude-haiku-5-5"}
-
-
-# ---- the API key -------------------------------------------------------------------
-
-@pytest.fixture
-def key_file(tmp_path, monkeypatch):
-    """Keep the tests away from your real key."""
-    path = tmp_path / ".env"
-    monkeypatch.setattr(config, "KEY_FILE", path)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    return path
-
-
-def test_no_key(key_file):
-    assert config.api_key() is None
-    key_file.write_text("ANTHROPIC_API_KEY=\n")
-    assert config.api_key() is None
-
-
-def test_the_key_comes_from_the_file_or_the_environment(key_file, monkeypatch):
-    key_file.write_text("ANTHROPIC_API_KEY= from-the-file \n")
-    assert config.api_key() == "from-the-file"
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "")  # set but empty does not count
-    assert config.api_key() == "from-the-file"
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-the-environment")
-    assert config.api_key() == "from-the-environment"
+    path.write_text('{"speed": 20}')
+    assert config.load(path) == {**config.DEFAULTS, "speed": 20}
 
 
 # ---- the log file --------------------------------------------------------------------

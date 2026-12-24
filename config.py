@@ -4,23 +4,17 @@ config.py: settings that are saved between runs, in config.json.
 config.json is made when you save a calibration. You can also write it yourself,
 with only the settings you want to change. Anything missing uses the value below.
 The wheel settings are guesses for a typical LEGO Boost rover, so calibrate yours.
-
-Your API key is not a setting. It stays in .env and is never saved here.
 """
 
 import json
 import logging
-import os
 from pathlib import Path
-
-from dotenv import dotenv_values
 
 from safety import MoveRefused, check_speed
 
 log = logging.getLogger("rover.config")
 
 CONFIG_FILE = Path(__file__).parent / "config.json"
-KEY_FILE = Path(__file__).parent / ".env"
 
 DEFAULTS = {
     # How far the rover goes when its wheels turn once, in cm.
@@ -37,8 +31,6 @@ DEFAULTS = {
     "speed": 30,
     # True once a calibration has been saved.
     "calibrated": False,
-    # Which Claude model drives the rover.
-    "model": "claude-sonnet-5-6",
 }
 
 # Anything outside these is a typing mistake, not a real rover.
@@ -60,8 +52,6 @@ def check(settings):
             raise BadSetting(f"{name} should be between {lowest} and {highest}, not {value!r}.")
     if settings["left_motor"] not in ("A", "B"):
         raise BadSetting("left_motor should be A or B.")
-    if not isinstance(settings["model"], str) or not settings["model"].strip():
-        raise BadSetting("model should be the name of a Claude model.")
     for name in ("reverse_a", "reverse_b", "calibrated"):
         if not isinstance(settings[name], bool):
             raise BadSetting(f"{name} should be true or false.")
@@ -90,14 +80,3 @@ def save(settings, path=CONFIG_FILE):
     draft = path.with_suffix(".tmp")
     draft.write_text(json.dumps(settings, indent=2) + "\n")
     draft.replace(path)
-
-
-def api_key():
-    """
-    Your Anthropic API key, or None. Comes from ANTHROPIC_API_KEY or from .env.
-
-    Read afresh each time, so you can add a key without restarting. Never print
-    this, log it, or send it to the page.
-    """
-    key = os.environ.get("ANTHROPIC_API_KEY") or dotenv_values(KEY_FILE).get("ANTHROPIC_API_KEY")
-    return (key or "").strip() or None
