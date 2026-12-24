@@ -295,6 +295,132 @@ function showCalibration({ calibration, doing }) {
   for (const button of $("calibration").querySelectorAll("button")) button.disabled = Boolean(doing);
 }
 
+/* ---- scoring the rover by hand -------------------------------------------- */
+
+const OPPOSITE = { forward: "backward", backward: "forward", right: "left", left: "right" };
+const SCORES = { pass: "Pass", fail: "Fail", void: "Not counted" };
+let shownMeasuring = null;
+
+$("score").addEventListener("click", async () => {
+  const answer = await press("/api/measure/open");
+  if (answer && !answer.ok) {
+    showNotice("score", { kind: "Scoring", title: "Not ready to score yet", reason: answer.message, steps: [] });
+  }
+});
+$("measuring-close").addEventListener("click", () => measure("close"));
+$("measuring-approve").addEventListener("click", () => answerQuestion(true));
+$("measuring-refuse").addEventListener("click", () => answerQuestion(false));
+$("measuring-setup").addEventListener("submit", (event) => {
+  event.preventDefault();
+  measure("begin", { set: $("measuring-set").value, repeats: Number($("measuring-repeats").value) });
+});
+$("measuring-void").addEventListener("submit", (event) => {
+  event.preventDefault();
+  measure("do-not-count", { reason: $("measuring-reason").value });
+});
+$("measuring").addEventListener("click", (event) => {
+  const { measure: action, saw, file } = event.target.dataset;
+  if (action) measure(action);
+  if (saw) measure("measured", { saw, amount: $("measuring-amount").valueAsNumber });
+  if (file) measure("carry-on", { file });
+});
+
+async function measure(action, body) {
+  const answer = await press(`/api/measure/${action}`, body);
+  // Explain an answer the server could not use.
+  if (answer) $("measuring-message").textContent = answer.ok ? "" : answer.message;
+}
+
+// "forward 30" and "cm" become "forward 30 cm"
+const withUnit = (text, unit) => (unit === "cm" ? `${text} cm` : `${text}°`);
+
+function measuringWords({ step, practice, instruction, moves, problem, scored }, question) {
+  const say = instruction ? `“${instruction.say}”` : "";
+  const last = moves.at(-1);
+  switch (step) {
+    case "setup": return practice
+      ? ["Practise scoring", "This is the simulator, so nothing is saved. It is a safe way to learn the steps. To save results, connect the real rover."]
+      : ["Score the real rover", "You need clear floor, a tape measure and something to measure angles with. Mark a start spot with tape, and an arrow for the way the rover should face."];
+    case "ready": return [say, "Put the rover on its start mark, facing the arrow. Then press Go."];
+    case "driving": return [say, question
+      ? "Mark where the rover is now, and check the floor is clear. Then approve the move."
+      : "Wait for the rover."];
+    case "measure": return [say, `It was asked for: ${withUnit(last.asked, last.unit)}. Measure from where it was just before this move, not from the start mark.`];
+    case "check": return [say, "Check what you measured. You will see the score after you save it."];
+    case "stopped": return ["This try ended early", problem];
+    case "scored": return [SCORES[scored.result], scored.reason
+      + (scored.result === "void" ? ". This instruction will come round again." : ".")];
+    default: return ["All done", practice ? "That was practice, so nothing was saved." : "Every try is saved."];
+  }
+}
+
+function showMeasuring({ measuring, question, doing, mode, connection }) {
+  $("score").textContent = mode === "real" ? "Score the rover" : "Practise scoring";
+  $("score").disabled = connection !== "connected" || Boolean(doing || measuring || latest.calibration);
+  $("measuring").hidden = !measuring;
+  if (!measuring) {
+    shownMeasuring = null;
+    return;
+  }
+  const { step, practice, done, planned, moves, reply, unfinished } = measuring;
+  const now = JSON.stringify([measuring, question?.id, question?.id === answered, doing]);
+  if (now === shownMeasuring) return; // so nothing you are typing or pressing is disturbed
+  const isNewStep = shownMeasuring === null || JSON.parse(shownMeasuring)[0].step !== step;
+  shownMeasuring = now;
+
+  const [title, text] = measuringWords(measuring, question);
+  $("measuring-kind").textContent = practice ? "Practice scoring" : "Scoring the real rover";
+  $("measuring-progress").textContent = step === "setup" ? "Choose a run" : `${done} of ${planned} done`;
+  $("measuring-title").textContent = title;
+  $("measuring-text").textContent = text;
+  $("measuring-reply").textContent = ["check", "stopped"].includes(step) && reply ? `The model said: ${reply}` : "";
+
+  for (const part of $("measuring").querySelectorAll("[data-step]")) {
+    part.hidden = !part.dataset.step.split(" ").includes(step);
+  }
+  $("measuring-question").hidden = !(step === "driving" && question);
+  if (question) {
+    $("measuring-command").textContent = question.command;
+    $("measuring-words").textContent = question.words;
+    for (const id of ["measuring-approve", "measuring-refuse"]) $(id).disabled = question.id === answered;
+  }
+
+  if (isNewStep) {
+    $("measuring-message").textContent = "";
+    $("measuring-amount").value = "";
+    $("measuring-reason").value = "";
+  }
+  if (step === "measure") {
+    const { way, unit } = moves.at(-1);
+    const verb = unit === "cm" ? "It went" : "It turned";
+    $("measuring-ask").textContent = unit === "cm" ? "How far did it really go?" : "How far did it really turn?";
+    $("measuring-unit").textContent = unit;
+    $("measuring-same").textContent = `${verb} ${way}`;
+    $("measuring-same").dataset.saw = way;
+    $("measuring-opposite").textContent = `${verb} ${OPPOSITE[way]}`;
+    $("measuring-opposite").dataset.saw = OPPOSITE[way];
+    if (isNewStep) $("measuring-amount").focus();
+  }
+
+  $("measuring-moves").hidden = !moves.length || !["measure", "check", "stopped", "scored"].includes(step);
+  $("measuring-moves").tBodies[0].replaceChildren(...moves.map((move) => {
+    const row = document.createElement("tr");
+    for (const words of [move.asked, move.measured]) {
+      row.insertCell().textContent = words ? withUnit(words, move.unit) : "–";
+    }
+    return row;
+  }));
+  $("measuring-unfinished").replaceChildren(...unfinished.map((run) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button";
+    button.dataset.file = run.file;
+    const day = new Date(run.started).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    button.textContent = `Carry on: ${run.set}, ${day}, ${run.done} of ${run.planned} done`;
+    return button;
+  }));
+}
+
 /* ---- showing the status --------------------------------------------------- */
 
 const MODE_NAMES = { simulator: "Simulator", real: "Real rover" };
@@ -311,6 +437,7 @@ function show(status) {
   showReadings(status);
   showLog(status);
   showCalibration(status);
+  showMeasuring(status);
   drawMap(status);
 
   if (status.may_be_moving) showMayBeMoving();
@@ -357,11 +484,11 @@ function showConnection({ mode, connection, doing, calibration, calibrated }) {
 
 function showInstruction(status) {
   if (!status) return;
-  const { connection, doing, calibration, question, moving, model, approve_moves } = status;
+  const { connection, doing, calibration, measuring, question, moving, model, approve_moves } = status;
   const connected = connection === "connected";
   const following = doing === "your instruction";
   const waiting = following && Boolean(question);
-  const ready = connected && !doing && !calibration;
+  const ready = connected && !doing && !calibration && !measuring;
 
   // The box is off while the rover follows a plan, so the space bar means STOP.
   $("instruction").disabled = !ready;
@@ -379,7 +506,7 @@ function showInstruction(status) {
   const text = !connected ? "Connect first"
     : waiting ? "Waiting for you"
     : following ? (moving ? "Driving" : "Thinking")
-    : calibration ? "Calibrating" : model;
+    : calibration ? "Calibrating" : measuring ? "Scoring" : model;
   if ($("instruction-status").textContent !== text) $("instruction-status").textContent = text;
   $("instruction-status").classList.toggle("is-muted", !connected);
 }
