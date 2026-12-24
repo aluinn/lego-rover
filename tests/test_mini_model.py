@@ -68,3 +68,13 @@ def test_the_exam_is_never_taught():
     supply = mini_train.lessons(seed=mini_train.EXAM_SEED, exam=exam)  # the same seed, so it would meet them all
     taught = {sentence for _ in range(32) for sentence, _ in next(supply)}
     assert not taught & {sentence for sentence, _ in exam}
+
+
+@pytest.mark.skipif(not mini_model.MODEL_FILE.exists(), reason="not trained yet: python mini_train.py")
+@pytest.mark.parametrize("sentence, code", [
+    ("roll ahead 24 cm", "f24"), ("swivel left by 60 degrees", "l60"), ("travel backwards 70 cm", "b50 b20"),
+])
+def test_the_saved_model_can_drive(sentence, code):
+    model, about = mini_model.load()
+    assert model.write(sentence) == code
+    assert about["parameters"] == model.parameters_count()
