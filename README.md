@@ -1,4 +1,4 @@
-# LEGO rover control
+# LEGO rover
 
 A local control page for the Orion Cognition project
 **[Can a language model steer a LEGO rover?](https://www.orioncognition.co.uk/projects/lego-rover)**
