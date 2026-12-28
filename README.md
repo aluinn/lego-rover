@@ -4,7 +4,7 @@ A local control page for the Orion Cognition project
 **[Can a language model steer a LEGO rover?](https://www.orioncognition.co.uk/projects/lego-rover)**
 
 It runs on a Mac and talks to a LEGO Boost (17101) Move Hub over Bluetooth.
-There is also a simulator, so you can try it without the rover.
+There is also a simulator, so you can try it without the rover. 
 
 ## Status
 
