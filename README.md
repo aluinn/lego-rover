@@ -149,11 +149,14 @@ python app.py
 Your browser opens the page. Press **Connect** to use the simulator, then type an instruction.
 Installing takes about 700 MB, mostly for PyTorch.
 
-### Build the rover
+If something goes wrong, see [the fixes for common problems](docs/guide.md#if-something-goes-wrong). The
+[full guide](docs/guide.md) covers everything else: the experiment, scoring, graphs, the tests and every file.
 
-<img src="static/orion-rover.png" alt="The Orion rover" width="380">
+## Build the rover
 
 The Orion rover uses 158 pieces, all from one LEGO Boost Creative Toolbox (17101).
+
+<a href="docs/orion-rover-instructions.pdf"><img src="docs/media/building-steps.webp" width="100%" alt="Six of the 30 building steps, from the bare Move Hub to the finished rover"></a>
 
 - [Building instructions](docs/orion-rover-instructions.pdf), 30 steps (PDF)
 - [3D model](docs/orion-rover.ldr), for BrickLink Studio
