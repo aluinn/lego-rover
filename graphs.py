@@ -17,7 +17,7 @@ from pathlib import Path
 
 from scoring import from_text
 
-TRAINING_FILE = Path(__file__).parent / "mini_model.csv"  # written by mini_train.py
+TRAINING_FILE = Path(__file__).parent / "model" / "mini_model.csv"  # written by mini_train.py
 MOST_RUNS = 10  # more would not fit on one graph
 
 PLACES = {"simulator": "in the simulator", "real": "on the real rover"}

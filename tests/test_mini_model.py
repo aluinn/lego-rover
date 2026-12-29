@@ -4,10 +4,10 @@ import pytest
 
 torch = pytest.importorskip("torch", reason="pip install -r requirements.txt")
 
-import mini_model
-import mini_train
-from mini_data import LONGEST_SENTENCE, examples
-from mini_model import ANSWER, END, LETTERS, LONGEST, UNKNOWN, MiniModel
+from model import mini_model
+from model import mini_train
+from model.mini_data import LONGEST_SENTENCE, examples
+from model.mini_model import ANSWER, END, LETTERS, LONGEST, UNKNOWN, MiniModel
 
 TINY = {"width": 16, "layers": 1, "heads": 2}
 MANY = examples(seed=11, count=5000)

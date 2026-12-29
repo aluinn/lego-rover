@@ -22,8 +22,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from mini_data import example, examples
-from mini_model import ANSWER, END, LONGEST, MODEL_FILE, SIZE, MiniModel, save, to_numbers
+from model.mini_data import example, examples
+from model.mini_model import ANSWER, END, LONGEST, MODEL_FILE, SIZE, MiniModel, save, to_numbers
 
 STEPS = 10000
 BATCH = 256              # sentences in each step

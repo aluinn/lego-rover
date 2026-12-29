@@ -16,7 +16,7 @@ To type to the model yourself, using a simulated rover:  python pilot.py
 
 import re
 
-from mini_data import LONGEST_SENTENCE
+from model.mini_data import LONGEST_SENTENCE
 from driving.safety import MAX_MOVES, MoveRefused, check_cm, check_degrees
 
 REPLIES = {
@@ -48,7 +48,7 @@ class PilotError(Exception):
 def load():
     """Load the trained model. Returns the model, and how it was trained."""
     try:
-        import mini_model  # here and not at the top, because it needs PyTorch
+        from model import mini_model  # here and not at the top, because it needs PyTorch
         return mini_model.load()
     except ImportError as error:
         raise NoModel("The mini model needs PyTorch: pip install -r requirements.txt") from error

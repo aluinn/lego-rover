@@ -21,8 +21,8 @@ import time
 from datetime import datetime
 
 import baseline
-import pilot
-from pilot import Pilot, PilotError
+from model import pilot
+from model.pilot import Pilot, PilotError
 from results import FOLDER, read_run
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
 from driving.sim import SimRover

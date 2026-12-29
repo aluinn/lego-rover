@@ -2,7 +2,7 @@
 
 import pytest
 
-from mini_closeness import find_close
+from model.mini_closeness import find_close
 
 
 @pytest.mark.parametrize("taught, is_close", [

@@ -22,14 +22,14 @@ from werkzeug.serving import make_server
 
 from driving import config
 import graphs
-import pilot
+from model import pilot
 import report
 import results
 from driving.calibration import Calibration, CalibrationError
 from driving.help_text import MODEL_HELP, connection_help
 from driving.history import History
 from measure import Measuring, MeasureError
-from pilot import Cancelled, NoModel, Pilot, PilotError
+from model.pilot import Cancelled, NoModel, Pilot, PilotError
 from driving.rover import Rover
 from driving.safety import MoveRefused
 from driving.sim import SimRover

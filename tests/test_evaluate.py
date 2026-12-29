@@ -8,9 +8,9 @@ import csv
 import pytest
 
 import evaluate
-import pilot
+from model import pilot
 import results
-from pilot import NoModel, PilotError
+from model.pilot import NoModel, PilotError
 from scoring import load_instructions
 
 ALL = load_instructions()

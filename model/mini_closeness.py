@@ -14,7 +14,7 @@ says little about how the model copes with new ones.
 import argparse
 import random
 
-from mini_data import example, wording
+from model.mini_data import example, wording
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
 TAUGHT = 2_560_000      # how many sentences mini-0.8m was trained on

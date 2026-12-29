@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from mini_data import BANNED, LONGEST_SENTENCE, answer, examples, wording
+from model.mini_data import BANNED, LONGEST_SENTENCE, answer, examples, wording
 from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
