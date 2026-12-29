@@ -116,9 +116,11 @@ or impossible one. On impossible ones, the baseline did just as well.
 
 ```mermaid
 flowchart LR
-    A["You type<br>go forward 20 cm, then turn right"] --> B["Mini model<br>writes f20 r90"]
-    B --> C["Python<br>checks every move"]
-    C --> D["LEGO rover<br>drives over Bluetooth"]
+    A["<b>You type</b><br>go forward 20 cm,<br>then turn right"] --> B["<b>Mini model</b><br>writes f20 r90"]
+    B --> C["<b>Python</b><br>checks every move"]
+    C --> D["<b>LEGO rover</b><br>drives over Bluetooth"]
+    classDef box fill:#111318,stroke:#8fb8ff,color:#f2f3f5
+    class A,B,C,D box
 ```
 
 - **The model** has 830,513 adjustable numbers, far fewer than a chatbot's. It trained in 15 minutes on an M1 Pro,
@@ -127,7 +129,9 @@ flowchart LR
   50 cm and 180° for each move, and 10 moves for each instruction.
 - **You stay in charge.** You can approve each move, and STOP is always on screen.
 
-![The control page, with the map, the command log and the rover's sensors](docs/media/control-page.png)
+![The control page, with the map, the instruction box and the command log](docs/media/control-page.png)
+
+*The control page, here driving the simulator.*
 
 ## Try it
 
