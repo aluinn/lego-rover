@@ -106,23 +106,23 @@ try. It only drives the simulator.
 | Keyword baseline | A simple keyword matcher, with no learning at all |
 
 ```bash
-python evaluate.py
+python -m experiment.evaluate
 ```
 
 That tries the 20 main instructions. Useful extras:
 
 ```bash
-python evaluate.py --extra
-python evaluate.py --only 6 --repeats 1
+python -m experiment.evaluate --extra
+python -m experiment.evaluate --only 6 --repeats 1
 ```
 
-The first uses the 40 extra instructions in `instructions_extra.json`. The second tries just one
+The first uses the 40 extra instructions in `experiment/instructions_extra.json`. The second tries just one
 instruction, once. Ctrl+C stops it early and keeps what is done.
 
 To see the results, run `python app.py` and press **Results** on the page. Open any instruction to
 read exactly what was asked, what the rover did and what the model said.
 
-**How it is scored.** `scoring.py` is ordinary code. It checks what the rover really did, within
+**How it is scored.** `experiment/scoring.py` is ordinary code. It checks what the rover really did, within
 1 cm and 1° in the simulator, whatever the model claims.
 
 | Type | Main | Extra | It passes if |
@@ -153,7 +153,7 @@ The mini model's repeated tries always match, so that is really 20 of 20 and 35 
 
 **Do not read the 60 out of 60 as "it understands English".** 16 of the 20 main instructions and
 28 of the 40 extra ones are only one word away from a sentence it was taught, although none was taught
-exactly. `python mini_closeness.py` lists them. It passed 42 of those 44, and 13 of the other 16. The
+exactly. `python -m model.mini_closeness` lists them. It passed 42 of those 44, and 13 of the other 16. The
 five it failed:
 
 | Instruction | What the mini model did |
@@ -238,18 +238,18 @@ forward 30 cm, then right 90 degrees. Python checks the plan and makes the moves
 It is ready in the instruction box on the page. You can also type to it in the terminal, with a simulated rover:
 
 ```bash
-python pilot.py
+python -m model.pilot
 ```
 
 To see some of the sentences it learned from, or to train it again:
 
 ```bash
-python mini_data.py
-python mini_train.py
+python -m model.mini_data
+python -m model.mini_train
 ```
 
-Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces `mini_model.pt` and
-`mini_model.csv`.
+Training took 15 minutes on an M1 Pro, over 2.56 million made-up sentences, and replaces
+`mini_model.pt` and `mini_model.csv` in the `model` folder.
 At the end it got 98% of its exam right. The exam uses new sentences made in the same way as the lessons,
 so it does not show how well the model copes with other people's wording. The mark at each step is in `mini_model.csv`.
 
@@ -287,7 +287,7 @@ Each line says whether it was the simulator or the real rover.
 
 ## Safety
 
-These rules are in Python, in `safety.py`, so nothing on the page can get round them:
+These rules are in Python, in `driving/safety.py`, so nothing on the page can get round them:
 
 - **Limits for each move:** 50 cm, 180° and 40% speed. Anything else is refused, and nothing moves.
 - **The language model gets at most 10 moves for each instruction,** and every one goes through the
@@ -343,37 +343,61 @@ python -m pytest
 
 ## What each file does
 
+Start with `app.py`. Everything else is in a folder:
+
+| Folder | What is in it |
+| --- | --- |
+| `driving/` | The rover, real and simulated, and every safety limit |
+| `model/` | Our mini language model, its training, and the code that turns its plans into moves |
+| `experiment/` | The test instructions, the scoring, the graphs and the Word file |
+| `results/` | The raw results |
+| `static/` | The page: HTML, CSS, JavaScript, pictures and fonts |
+| `docs/` | This guide, the building instructions and the clips |
+| `tests/` | The tests, including a fake hub |
+
+`app.py` starts the server and decides which rover and which page is in charge.
+
+**`driving/`**
+
 | File | Job |
 | --- | --- |
-| `app.py` | Starts the server and decides which rover and which page is in charge |
 | `rover.py` | The real rover |
 | `sim.py` | The simulated rover, with the same methods |
-| `pilot.py` | Checks the language model's plan, then drives it one move at a time |
 | `safety.py` | Every limit, and the loop that watches each move. Both rovers use it |
-| `evaluate.py` | The experiment: runs every instruction and saves the results |
-| `instructions.json` | The 20 main instructions, each with its expected outcome |
-| `instructions_extra.json` | 40 more, in other words |
-| `scoring.py` | Decides whether the rover did what was asked |
-| `baseline.py` | The keyword matcher that our model is compared with |
-| `mini_data.py` | Makes the sentences the mini model learns from |
-| `mini_model.py` | The mini model itself |
-| `mini_train.py` | Trains it |
-| `mini_closeness.py` | Checks how close the tests are to the training sentences |
-| `mini_model.pt` | The trained model |
-| `mini_model.csv` | How its exam mark rose during training |
-| `measure.py` | Scoring the real rover: asks what you measured, then scores and saves each try |
-| `results.py` | Reads the saved results and counts them |
-| `graphs.py` | Draws the graphs, and writes their captions and numbers |
-| `report.py` | Puts the newest graphs and tables into a Word file |
-| `results/` | The raw results |
 | `calibration.py` | Works out your rover's settings from the test drives |
 | `config.py` | Reads and saves `config.json` |
 | `history.py` | Writes the log files |
 | `hub_link.py` | The Bluetooth connection |
 | `help_text.py` | Plain-English help when connecting or the language model fails |
-| `static/` | The page: HTML, CSS, JavaScript, pictures and fonts |
-| `static/rover.js` | Draws the rover from above, for the map and the small pictures |
-| `tests/` | The tests, including a fake hub |
+
+**`model/`**
+
+| File | Job |
+| --- | --- |
+| `pilot.py` | Checks the language model's plan, then drives it one move at a time |
+| `mini_model.py` | The mini model itself |
+| `mini_data.py` | Makes the sentences the mini model learns from |
+| `mini_train.py` | Trains it |
+| `mini_closeness.py` | Checks how close the tests are to the training sentences |
+| `mini_model.pt` | The trained model |
+| `mini_model.csv` | How its exam mark rose during training |
+
+**`experiment/`**
+
+| File | Job |
+| --- | --- |
+| `evaluate.py` | The experiment: runs every instruction and saves the results |
+| `instructions.json` | The 20 main instructions, each with its expected outcome |
+| `instructions_extra.json` | 40 more, in other words |
+| `scoring.py` | Decides whether the rover did what was asked |
+| `baseline.py` | The keyword matcher that our model is compared with |
+| `measure.py` | Scoring the real rover: asks what you measured, then scores and saves each try |
+| `results.py` | Reads the saved results and counts them |
+| `graphs.py` | Draws the graphs, and writes their captions and numbers |
+| `report.py` | Puts the newest graphs and tables into a Word file |
+
+**Why `python -m`?** It runs a file that is inside a folder, and lets it use the files in the other folders.
+Write a dot instead of a slash, leave off `.py`, and run it from the main `lego-rover` folder.
 
 ## Notes
 
