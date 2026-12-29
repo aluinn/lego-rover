@@ -162,8 +162,8 @@ class Pilot:
 
 def chat():
     """Type an instruction, and see the model's plan and what a simulated rover does with it."""
-    from evaluate import WatchedRover  # a very fast simulator that remembers its moves
-    from scoring import add_up, as_text
+    from experiment.evaluate import WatchedRover  # a very fast simulator that remembers its moves
+    from experiment.scoring import add_up, as_text
     try:
         model, about = load()
     except NoModel as error:

@@ -21,14 +21,14 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
 from driving import config
-import graphs
+from experiment import graphs
 from model import pilot
-import report
-import results
+from experiment import report
+from experiment import results
 from driving.calibration import Calibration, CalibrationError
 from driving.help_text import MODEL_HELP, connection_help
 from driving.history import History
-from measure import Measuring, MeasureError
+from experiment.measure import Measuring, MeasureError
 from model.pilot import Cancelled, NoModel, Pilot, PilotError
 from driving.rover import Rover
 from driving.safety import MoveRefused

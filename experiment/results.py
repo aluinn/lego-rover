@@ -9,7 +9,7 @@ file is missing, unfinished or damaged, the page says so.
 import csv
 from pathlib import Path
 
-FOLDER = Path(__file__).parent / "results"
+FOLDER = Path(__file__).parent.parent / "results"  # in the main folder
 MODES = ("simulator", "real")
 RESULTS = ("pass", "fail", "void")  # void: a real try that you chose not to count, and why
 DRIVERS = ("mini", "baseline")

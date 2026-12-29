@@ -15,7 +15,7 @@ import argparse
 import random
 
 from model.mini_data import example, wording
-from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
+from experiment.scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
 TAUGHT = 2_560_000      # how many sentences mini-0.8m was trained on
 LESSON_SEED = 1000      # mini_train.py makes its lessons from seed + 1000

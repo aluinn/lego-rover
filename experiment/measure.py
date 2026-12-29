@@ -21,8 +21,8 @@ import math
 import threading
 from datetime import datetime
 
-from results import FOLDER, read_run
-from scoring import BY_HAND, EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
+from experiment.results import FOLDER, read_run
+from experiment.scoring import BY_HAND, EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
 
 FILES = {"main": INSTRUCTIONS_FILE, "extra": EXTRA_FILE}
 MOST_REPEATS = 5

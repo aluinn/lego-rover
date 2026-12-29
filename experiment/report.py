@@ -15,8 +15,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-import graphs
-from scoring import BY_HAND
+from experiment import graphs
+from experiment.scoring import BY_HAND
 
 HEADINGS = {"simulator": "In the simulator", "real": "On the real rover"}
 LONGEST_TABLE = 30  # a longer one is better in Excel

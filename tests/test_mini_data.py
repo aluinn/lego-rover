@@ -6,7 +6,7 @@ import pytest
 
 from model.mini_data import BANNED, LONGEST_SENTENCE, answer, examples, wording
 from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
-from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
+from experiment.scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
 MANY = examples(seed=7, count=20000)
 

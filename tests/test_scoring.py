@@ -4,9 +4,9 @@ from collections import Counter
 
 import pytest
 
-import baseline
+from experiment import baseline
 from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
-from scoring import EXTRA_FILE, add_up, as_text, from_text, load_instructions, score
+from experiment.scoring import EXTRA_FILE, add_up, as_text, from_text, load_instructions, score
 from driving.sim import SimRover
 
 INSTRUCTIONS = load_instructions()

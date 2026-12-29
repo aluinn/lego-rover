@@ -7,12 +7,12 @@ import pytest
 from docx import Document
 from PIL import Image
 
-import evaluate
-import graphs
-import report
-import results
-from measure import Measuring
-from scoring import EXTRA_FILE, load_instructions
+from experiment import evaluate
+from experiment import graphs
+from experiment import report
+from experiment import results
+from experiment.measure import Measuring
+from experiment.scoring import EXTRA_FILE, load_instructions
 
 
 class SameEveryTime:

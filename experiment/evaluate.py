@@ -20,11 +20,11 @@ import sys
 import time
 from datetime import datetime
 
-import baseline
+from experiment import baseline
 from model import pilot
 from model.pilot import Pilot, PilotError
-from results import FOLDER, read_run
-from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
+from experiment.results import FOLDER, read_run
+from experiment.scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
 from driving.sim import SimRover
 
 COLUMNS = [

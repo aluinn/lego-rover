@@ -4,13 +4,13 @@ import csv
 
 import pytest
 
-import results
+from experiment import results
 from app import Control, make_app
 from conftest import wait_until
 from driving.history import History
-from measure import COLUMNS, MeasureError, Measuring
+from experiment.measure import COLUMNS, MeasureError, Measuring
 from driving.safety import MoveRefused, MoveResult
-from scoring import BY_HAND, score
+from experiment.scoring import BY_HAND, score
 from driving.sim import SimRover
 from test_app import Page, PretendRover
 from test_instructions import PretendModel

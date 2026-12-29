@@ -9,12 +9,12 @@ import pytest
 
 import app as app_module
 from driving import config
-import evaluate
+from experiment import evaluate
 from app import Control, make_app
 from conftest import wait_until
 from driving.hub_link import HubNotFound
 from driving.safety import MoveRefused, MoveResult
-from scoring import load_instructions
+from experiment.scoring import load_instructions
 from driving.sim import SimRover
 
 

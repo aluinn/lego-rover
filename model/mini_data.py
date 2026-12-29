@@ -23,7 +23,7 @@ import random
 import re
 
 from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
-from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
+from experiment.scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
 LONGEST_SENTENCE = 120  # letters
 

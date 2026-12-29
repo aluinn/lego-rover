@@ -7,11 +7,11 @@ import csv
 
 import pytest
 
-import evaluate
+from experiment import evaluate
 from model import pilot
-import results
+from experiment import results
 from model.pilot import NoModel, PilotError
-from scoring import load_instructions
+from experiment.scoring import load_instructions
 
 ALL = load_instructions()
 
