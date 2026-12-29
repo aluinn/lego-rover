@@ -114,14 +114,7 @@ or impossible one. On impossible ones, the baseline did just as well.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["<b>You type</b><br>go forward 20 cm,<br>then turn right"] --> B["<b>Mini model</b><br>writes f20 r90"]
-    B --> C["<b>Python</b><br>checks every move"]
-    C --> D["<b>LEGO rover</b><br>drives over Bluetooth"]
-    classDef box fill:#111318,stroke:#8fb8ff,color:#f2f3f5
-    class A,B,C,D box
-```
+<img src="docs/media/how-it-works.webp" width="100%" alt="You type: go forward 20 cm, then turn right. The mini model writes the plan f20 r90. Python checks every move. The LEGO rover drives it over Bluetooth.">
 
 - **The model** has 830,513 adjustable numbers, far fewer than a chatbot's. It trained in 15 minutes on an M1 Pro,
   using 2.56 million made-up sentences. It runs offline, for free.
