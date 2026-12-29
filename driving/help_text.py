@@ -6,8 +6,8 @@ import os
 
 from bleak.exc import BleakBluetoothNotAvailableError, BleakBluetoothNotAvailableReason
 
-from hub_link import HubNotFound, PermissionNotAnswered
-from rover import HubIncomplete
+from driving.hub_link import HubNotFound, PermissionNotAnswered
+from driving.rover import HubIncomplete
 
 # macOS gives Bluetooth permission to the app you typed the command in, not to
 # Python. Most of those apps say who they are in TERM_PROGRAM.

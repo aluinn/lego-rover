@@ -22,9 +22,9 @@ from pylgbst.messages import (
 )
 from pylgbst.peripherals import COLOR_BLACK, COLOR_BLUE, EncodedMotor, Motor, VisionSensor
 
-import config
-from hub_link import HUB_HANDLE, HubLink
-from safety import TOO_CLOSE_CM, SafeRover, SensorNotReady, check_speed
+from driving import config
+from driving.hub_link import HUB_HANDLE, HubLink
+from driving.safety import TOO_CLOSE_CM, SafeRover, SensorNotReady, check_speed
 
 log = logging.getLogger("rover")
 

@@ -2,9 +2,9 @@
 
 import pytest
 
-import sim
-from rover import Rover
-from sim import SimRover
+from driving import sim
+from driving.rover import Rover
+from driving.sim import SimRover
 
 
 @pytest.fixture

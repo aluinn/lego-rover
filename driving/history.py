@@ -14,7 +14,7 @@ from pathlib import Path
 
 log = logging.getLogger("rover.history")
 
-LOG_FOLDER = Path(__file__).parent / "logs"
+LOG_FOLDER = Path(__file__).parent.parent / "logs"  # in the main folder
 
 
 class History:

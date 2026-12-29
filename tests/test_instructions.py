@@ -9,10 +9,10 @@ import pytest
 import app as app_module
 from app import Control, make_app
 from conftest import wait_until
-from history import History
+from driving.history import History
 from pilot import NoModel
-from safety import MoveResult
-from sim import SimRover
+from driving.safety import MoveResult
+from driving.sim import SimRover
 from test_app import Page, PretendRover
 
 

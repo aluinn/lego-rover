@@ -22,7 +22,7 @@ To see some examples:  python mini_data.py
 import random
 import re
 
-from safety import MAX_CM, MAX_DEGREES, MAX_MOVES
+from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, load_instructions
 
 LONGEST_SENTENCE = 120  # letters

@@ -17,7 +17,7 @@ To type to the model yourself, using a simulated rover:  python pilot.py
 import re
 
 from mini_data import LONGEST_SENTENCE
-from safety import MAX_MOVES, MoveRefused, check_cm, check_degrees
+from driving.safety import MAX_MOVES, MoveRefused, check_cm, check_degrees
 
 REPLIES = {
     "?far": "How far should I go? Please type the whole instruction again.",

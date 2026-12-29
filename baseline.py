@@ -11,7 +11,7 @@ about units, repeats, or what the rest of the words mean.
 
 import re
 
-from safety import MAX_MOVES, MoveRefused
+from driving.safety import MAX_MOVES, MoveRefused
 
 USUAL_TURN = 90  # degrees, when no number is given
 

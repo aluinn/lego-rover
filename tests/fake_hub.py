@@ -188,5 +188,5 @@ def install(monkeypatch, hub):
         async def disconnect(self):
             self.drop()
 
-    monkeypatch.setattr("hub_link.BleakScanner", FakeScanner)
-    monkeypatch.setattr("hub_link.BleakClient", FakeClient)
+    monkeypatch.setattr("driving.hub_link.BleakScanner", FakeScanner)
+    monkeypatch.setattr("driving.hub_link.BleakClient", FakeClient)

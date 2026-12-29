@@ -5,9 +5,9 @@ from collections import Counter
 import pytest
 
 import baseline
-from safety import MAX_CM, MAX_DEGREES, MAX_MOVES
+from driving.safety import MAX_CM, MAX_DEGREES, MAX_MOVES
 from scoring import EXTRA_FILE, add_up, as_text, from_text, load_instructions, score
-from sim import SimRover
+from driving.sim import SimRover
 
 INSTRUCTIONS = load_instructions()
 EXTRA = load_instructions(EXTRA_FILE)

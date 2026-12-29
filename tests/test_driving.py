@@ -4,12 +4,12 @@ import threading
 
 import pytest
 
-import safety
+from driving import safety
 from conftest import wait_until
 from fake_hub import FakeHub, install
 from pylgbst.messages import DevTypes
-from rover import Rover
-from safety import MoveRefused
+from driving.rover import Rover
+from driving.safety import MoveRefused
 
 SENSOR_ON_C = {0x02: DevTypes.VISION_SENSOR}
 

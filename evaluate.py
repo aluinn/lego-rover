@@ -25,7 +25,7 @@ import pilot
 from pilot import Pilot, PilotError
 from results import FOLDER, read_run
 from scoring import EXTRA_FILE, INSTRUCTIONS_FILE, add_up, as_text, load_instructions, score
-from sim import SimRover
+from driving.sim import SimRover
 
 COLUMNS = [
     "started",        # when this evaluation began, the same on every line

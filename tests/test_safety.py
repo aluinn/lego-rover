@@ -6,10 +6,10 @@ import time
 
 import pytest
 
-import safety
+from driving import safety
 from conftest import wait_until
-from safety import MoveRefused, SensorNotReady, check_cm, check_degrees, check_speed
-from sim import SimRover
+from driving.safety import MoveRefused, SensorNotReady, check_cm, check_degrees, check_speed
+from driving.sim import SimRover
 
 
 def make_rover(**settings):

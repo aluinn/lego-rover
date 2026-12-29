@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 
 import app as app_module
-import config
+from driving import config
 import evaluate
 from app import Control, make_app
 from conftest import wait_until
-from hub_link import HubNotFound
-from safety import MoveRefused, MoveResult
+from driving.hub_link import HubNotFound
+from driving.safety import MoveRefused, MoveResult
 from scoring import load_instructions
-from sim import SimRover
+from driving.sim import SimRover
 
 
 class PretendRover:

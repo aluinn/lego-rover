@@ -10,11 +10,11 @@ import json
 import logging
 from pathlib import Path
 
-from safety import MoveRefused, check_speed
+from driving.safety import MoveRefused, check_speed
 
 log = logging.getLogger("rover.config")
 
-CONFIG_FILE = Path(__file__).parent / "config.json"
+CONFIG_FILE = Path(__file__).parent.parent / "config.json"  # in the main folder
 
 DEFAULTS = {
     # How far the rover goes when its wheels turn once, in cm.

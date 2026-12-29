@@ -7,12 +7,12 @@ import pytest
 from bleak.exc import BleakBluetoothNotAvailableError, BleakBluetoothNotAvailableReason
 from pylgbst.messages import DevTypes
 
-import hub_link
-import rover as rover_module
+from driving import hub_link
+from driving import rover as rover_module
 from conftest import wait_until
 from fake_hub import FakeHub, install
-from hub_link import HubNotFound
-from rover import Rover
+from driving.hub_link import HubNotFound
+from driving.rover import Rover
 
 # length, hub, "motor command", port AB, run now + report, both motors, brake, brake
 STOP_BYTES = bytes([0x08, 0x00, 0x81, 0x10, 0x11, 0x02, 127, 127])

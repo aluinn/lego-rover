@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-import calibration
-import config
-from calibration import Calibration, CalibrationError
-from history import History
-from safety import MoveResult
+from driving import calibration
+from driving import config
+from driving.calibration import Calibration, CalibrationError
+from driving.history import History
+from driving.safety import MoveResult
 
 
 class PretendRover:

@@ -3,8 +3,8 @@
 import pytest
 from bleak.exc import BleakBluetoothNotAvailableError, BleakBluetoothNotAvailableReason
 
-from help_text import connection_help
-from hub_link import HubNotFound, PermissionNotAnswered
+from driving.help_text import connection_help
+from driving.hub_link import HubNotFound, PermissionNotAnswered
 
 
 def not_available(reason):

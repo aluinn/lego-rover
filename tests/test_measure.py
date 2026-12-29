@@ -7,11 +7,11 @@ import pytest
 import results
 from app import Control, make_app
 from conftest import wait_until
-from history import History
+from driving.history import History
 from measure import COLUMNS, MeasureError, Measuring
-from safety import MoveRefused, MoveResult
+from driving.safety import MoveRefused, MoveResult
 from scoring import BY_HAND, score
-from sim import SimRover
+from driving.sim import SimRover
 from test_app import Page, PretendRover
 from test_instructions import PretendModel
 

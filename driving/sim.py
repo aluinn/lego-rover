@@ -8,8 +8,8 @@ quite does that. The safety rules come from safety.py, as they do for the real o
 
 import time
 
-from rover import BLINK_SECONDS, BLINKS
-from safety import SafeRover
+from driving.rover import BLINK_SECONDS, BLINKS
+from driving.safety import SafeRover
 
 
 class SimRover(SafeRover):

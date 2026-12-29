@@ -6,8 +6,8 @@ import pytest
 
 from conftest import wait_until
 from pilot import CUT_SHORT, NOT_APPROVED, REPLIES, Cancelled, Pilot, PilotError, read_plan
-from safety import MAX_MOVES, MoveResult
-from sim import SimRover
+from driving.safety import MAX_MOVES, MoveResult
+from driving.sim import SimRover
 
 
 class Flight:

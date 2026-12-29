@@ -13,7 +13,7 @@ right. They are only written to config.json when you press Save.
 
 import math
 
-import config
+from driving import config
 
 TEST_DIRECTION_CM = 10
 TEST_DISTANCE_CM = 30

@@ -20,19 +20,19 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
-import config
+from driving import config
 import graphs
 import pilot
 import report
 import results
-from calibration import Calibration, CalibrationError
-from help_text import MODEL_HELP, connection_help
-from history import History
+from driving.calibration import Calibration, CalibrationError
+from driving.help_text import MODEL_HELP, connection_help
+from driving.history import History
 from measure import Measuring, MeasureError
 from pilot import Cancelled, NoModel, Pilot, PilotError
-from rover import Rover
-from safety import MoveRefused
-from sim import SimRover
+from driving.rover import Rover
+from driving.safety import MoveRefused
+from driving.sim import SimRover
 
 HOST = "127.0.0.1"   # this Mac only, never the rest of the network
 PORT = 17101         # the LEGO Boost set number (macOS already uses port 5000)
