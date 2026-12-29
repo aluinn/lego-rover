@@ -1,17 +1,39 @@
-# Can a language model steer a LEGO rover?
+<h1 align="center">
+  <img src="docs/media/banner.webp" width="100%" alt="Can a language model steer a LEGO rover?">
+</h1>
+
+<p align="center">
+  <a href="#first-real-drive">First drive</a> &nbsp;·&nbsp;
+  <a href="#simulator-results">Results</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#try-it">Try it</a> &nbsp;·&nbsp;
+  <a href="#build-the-rover">Build the rover</a> &nbsp;·&nbsp;
+  <a href="docs/guide.md">Full guide</a>
+</p>
 
 Type an instruction in plain English. A tiny language model, trained from scratch on a laptop, turns it into
-moves, and a LEGO rover drives them.
+moves, and a LEGO rover drives them. This is an [Orion Cognition](https://www.orioncognition.co.uk/projects/lego-rover)
+project.
 
-![The real rover on carpet, beside the map of where it thinks it is](docs/media/square.webp)
+**The short answer so far:** the model usually writes the right plan. Driving it accurately is the harder part.
+
+<p align="center">
+  <a href="docs/media/square.mp4"><img src="docs/media/square.webp" width="100%" alt="The real rover driving on carpet, beside its own map of where it thinks it is"></a>
+</p>
 
 *Typed: "drive in a square with 20 cm sides". The model planned all eight moves correctly, and the rover's own
 map shows a neat square. On the carpet, its turns fell short and it finished facing the wrong way.*
 [Watch the video](docs/media/square.mp4)
 
-**The short answer so far:** the model usually writes the right plan. Driving it accurately is the harder part.
+<table>
+  <tr>
+    <td align="center" width="33%"><strong>9 of 12</strong><br>sensible responses on its first real drive</td>
+    <td align="center" width="33%"><strong>20 of 20</strong><br>on the main test, in the simulator</td>
+    <td align="center" width="33%"><strong>35 of 40</strong><br>on the extra test, in the simulator</td>
+  </tr>
+</table>
 
-Part of the [Orion Cognition](https://www.orioncognition.co.uk/projects/lego-rover) project.
+These are early results, and each has limits, explained below.
 
 ## First real drive
 
