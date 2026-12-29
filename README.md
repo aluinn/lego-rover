@@ -90,15 +90,27 @@ It got 12 instructions. We judged **9 of its 12 responses sensible**, including 
 
 ## Simulator results
 
-Each instruction was tried three times, on 24 December 2026.
+Each instruction was tried three times, on 24 December 2026. The baseline is a simple keyword matcher that learns
+nothing.
 
-| Test set | Our model | Simple keyword matcher |
+| Test set | Our mini model | Keyword baseline |
 | --- | --- | --- |
 | 20 main instructions | **60 of 60 tries** | 24 of 60 |
 | 40 extra instructions | **105 of 120 tries** | 48 of 120 |
 
-This does not show that it understands English. 44 of the 60 instructions are only one word away from a sentence it
-was trained on. [How it was scored, and what it got wrong](docs/guide.md#run-the-experiment)
+The extra instructions show where the model struggles. It passed every simple one, but not every multi-step, ambiguous
+or impossible one. On impossible ones, the baseline did just as well.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/score-by-type-dark.png">
+    <img src="docs/media/score-by-type.png" width="680" alt="Tries passed on the 40 extra instructions, our mini model against the keyword baseline. Simple: 100% and 30%. Multi-step: 86% and 29%. Ambiguous: 75% and 25%. Impossible: 88% and 88%. All: 88% and 40%.">
+  </picture>
+</p>
+
+> [!IMPORTANT]
+> **This does not show that it understands English.** 44 of the 60 instructions are only one word away from a sentence
+> it was trained on. [How it was scored, and what it got wrong](docs/guide.md#run-the-experiment)
 
 ## How it works
 
