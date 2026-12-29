@@ -18,3 +18,7 @@ config.tmp
 
 # Settings for the editor used to build this
 .claude/
+
+# Original recordings: too big for GitHub, and they show private tabs and chats.
+# The edited clips are in docs/media/.
+result videos/

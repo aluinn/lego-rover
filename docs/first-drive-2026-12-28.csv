@@ -1,0 +1,13 @@
+time,typed,plan,reply,moves_finished,sensible,note
+2026-12-28T23:09:38,go forward 1cm,f1,Done.,1,yes,
+2026-12-28T23:09:58,go forward 10cm,f10,Done.,1,yes,
+2026-12-28T23:10:20,go forward 20cm and turn left,f20 l90,Done.,2,yes,
+2026-12-28T23:16:12,"go forward 30 cm, then turn right",f30 r90,Done.,2,yes,
+2026-12-28T23:16:46,do this three times: go forward 10 cm and turn left,f10 l90 f10 l90 f10 l90,Done.,6,yes,
+2026-12-28T23:17:23,drive in a square with 20 cm sides,f20 r90 f20 r90 f20 r90 f20 r90,Done.,8,yes,
+2026-12-28T23:17:49,move over there,,What would you like me to do?,0,yes,
+2026-12-28T23:18:02,fly up 1 metre,,I can't do that.,0,yes,
+2026-12-28T23:18:13,scoot back a bit then spin round,,How far should I go? Please type the whole instruction again.,0,yes,"No distance was given, so asking is right"
+2026-12-28T23:18:23,go to the left for 20,,I can't do that.,0,no,Should have asked what 20 meant
+2026-12-28T23:18:31,keep going,,I can't do that.,0,no,Should have asked how far
+2026-12-28T23:18:39,play some music,,What would you like me to do?,0,no,Should have said it can't
