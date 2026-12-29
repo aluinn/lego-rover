@@ -174,11 +174,6 @@ Then follow [how to connect and calibrate it](docs/guide.md#use-it).
 - [ ] Score the 20 main instructions on the real floor, with a tape measure
 - [ ] Test it on instructions written by people who have never seen ours
 
-## Troubleshooting
-
-If it won't connect, see [If something goes wrong](docs/guide.md#if-something-goes-wrong).
-The [full guide](docs/guide.md) covers everything else: the experiment, scoring, graphs, the tests and every file.
-
 ## Credits
 
 - The code and the building instructions were made with help from Claude.
