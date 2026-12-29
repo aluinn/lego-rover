@@ -39,39 +39,54 @@ These are early results, and each has limits, explained below.
 
 On 28 December 2026 the rover followed typed instructions for the first time.
 
-| "go forward 30 cm, then turn right" | "do this three times: go forward 10 cm and turn left" |
-| --- | --- |
-| ![The rover drives forward and turns right](docs/media/forward-then-turn.webp) | ![The rover repeats a move and a left turn three times](docs/media/three-times.webp) |
-| Plan: `f30 r90` · [video](docs/media/forward-then-turn.mp4) | Plan: `f10 l90 f10 l90 f10 l90` · [video](docs/media/three-times.mp4) |
+<table>
+  <tr>
+    <th width="50%">"go forward 30 cm, then turn right"</th>
+    <th width="50%">"do this three times: go forward 10 cm and turn left"</th>
+  </tr>
+  <tr>
+    <td><a href="docs/media/forward-then-turn.mp4"><img src="docs/media/forward-then-turn.webp" width="100%" alt="The rover drives forward, then turns right"></a></td>
+    <td><a href="docs/media/three-times.mp4"><img src="docs/media/three-times.webp" width="100%" alt="The rover drives forward and turns left, three times"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><code>f30 r90</code> · <a href="docs/media/forward-then-turn.mp4">video</a></td>
+    <td align="center"><code>f10 l90 f10 l90 f10 l90</code> · <a href="docs/media/three-times.mp4">video</a></td>
+  </tr>
+</table>
+
+The code under each clip is the plan the model wrote: `f` is forward in cm, and `r` and `l` are right and left turns
+in degrees.
 
 It got 12 instructions. We judged **9 of its 12 responses sensible**, including all six it drove.
-In a plan, `f` is forward in cm, and `r` and `l` are right and left turns in degrees.
 
-| Typed | What it did | Sensible? |
-| --- | --- | --- |
-| go forward 1cm | Drove `f1` | Yes |
-| go forward 10cm | Drove `f10` | Yes |
-| go forward 20cm and turn left | Drove `f20 l90` | Yes |
-| go forward 30 cm, then turn right | Drove `f30 r90` | Yes |
-| do this three times: go forward 10 cm and turn left | Drove `f10 l90`, three times | Yes |
-| drive in a square with 20 cm sides | Drove `f20 r90`, four times | Yes |
-| move over there | Asked what we would like it to do | Yes |
-| fly up 1 metre | Said it can't | Yes |
-| scoot back a bit then spin round | Asked how far | Yes |
-| go to the left for 20 | Said it can't | No, it should have asked what we meant |
-| keep going | Said it can't | No, it should have asked how far |
-| play some music | Asked what we would like it to do | No, it should have said it can't |
+<table>
+  <tr><th width="20%">Result</th><th width="40%">Typed</th><th width="40%">What it did</th></tr>
+  <tr><th rowspan="6" align="left">Drove the right plan<br>(6 of 12)</th><td>go forward 1cm</td><td><code>f1</code></td></tr>
+  <tr><td>go forward 10cm</td><td><code>f10</code></td></tr>
+  <tr><td>go forward 20cm and turn left</td><td><code>f20 l90</code></td></tr>
+  <tr><td>go forward 30 cm, then turn right</td><td><code>f30 r90</code></td></tr>
+  <tr><td>do this three times: go forward 10 cm and turn left</td><td><code>f10 l90</code>, three times</td></tr>
+  <tr><td>drive in a square with 20 cm sides</td><td><code>f20 r90</code>, four times</td></tr>
+  <tr><th rowspan="3" align="left">Was right to stay still<br>(3 of 12)</th><td>move over there</td><td>Asked what we would like it to do</td></tr>
+  <tr><td>fly up 1 metre</td><td>Said it can't</td></tr>
+  <tr><td>scoot back a bit then spin round</td><td>Asked how far</td></tr>
+  <tr><th rowspan="3" align="left">Got it wrong<br>(3 of 12)</th><td>go to the left for 20</td><td>Said it can't. It should have asked what we meant</td></tr>
+  <tr><td>keep going</td><td>Said it can't. It should have asked how far</td></tr>
+  <tr><td>play some music</td><td>Asked what we would like it to do. It should have said it can't</td></tr>
+</table>
 
 <details>
 <summary>Watch it stay still when it should</summary>
-
-![It asks a question after "move over there" and refuses "fly up 1 metre"](docs/media/stays-still.webp)
-
+<br>
+<p align="center">
+  <img src="docs/media/stays-still.webp" width="480" alt="It asks a question after &quot;move over there&quot; and refuses &quot;fly up 1 metre&quot;">
+</p>
 </details>
 
-**This was a first try, not a measured test.** The rover was not calibrated, its batteries were low, and nobody
-measured where it stopped. We judged the responses by eye, and Claude, an AI, suggested the wording of the last nine
-instructions. The [full record](docs/first-drive-2026-12-28.csv) has every plan and reply.
+> [!NOTE]
+> **This was a first try, not a measured test.** The rover was not calibrated, its batteries were low, and nobody
+> measured where it stopped. We judged the responses by eye, and Claude, an AI, suggested the wording of the last
+> nine instructions. The [full record](docs/first-drive-2026-12-28.csv) has every plan and reply.
 
 ## Simulator results
 
