@@ -16,7 +16,7 @@ Fair testing: the test instructions may never be used for training. A sentence i
 thrown away if it matches a test instruction, even with different numbers, different
 units or an added "please". See wording() and BANNED.
 
-To see some examples:  python mini_data.py
+To see some examples:  python -m model.mini_data
 """
 
 import random

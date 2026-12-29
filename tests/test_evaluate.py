@@ -128,7 +128,7 @@ def test_ctrl_c_keeps_what_is_done(tmp_path, monkeypatch):
 
 @pytest.fixture
 def command(tmp_path, monkeypatch):
-    """Run "python evaluate.py ..." with a pretend model and a temporary folder."""
+    """Run "python -m experiment.evaluate ..." with a pretend model and a temporary folder."""
     monkeypatch.setattr(evaluate, "FOLDER", tmp_path)
 
     def go(*arguments, model=PretendModel("?far")):

@@ -65,7 +65,7 @@ function showMode() {
     : "Nothing has been measured on the real rover yet. To start, connect it on the control page and press "
       + "“Score the rover”. Simulator results are never shown here.";
   $("empty-command").hidden = !simulated;
-  $("empty-command").textContent = "python evaluate.py";
+  $("empty-command").textContent = "python -m experiment.evaluate";
 }
 
 function when({ started }) {

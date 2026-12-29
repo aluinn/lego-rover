@@ -1,8 +1,8 @@
 """
 mini_train.py: trains our own mini model on this Mac.
 
-    python mini_train.py                  train it, then save it in mini_model.pt
-    python mini_train.py --steps 200      a very short try, to see that it works
+    python -m model.mini_train                  train it, then save it in mini_model.pt
+    python -m model.mini_train --steps 200      a very short try, to see that it works
 
 At every step it reads a few hundred new sentences, guesses each answer letter by
 letter, and is nudged towards the right ones. Now and then it sits an exam of

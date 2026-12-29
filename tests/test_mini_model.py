@@ -71,7 +71,7 @@ def test_the_exam_is_never_taught():
     assert not taught & {sentence for sentence, _ in exam}
 
 
-@pytest.mark.skipif(not mini_model.MODEL_FILE.exists(), reason="not trained yet: python mini_train.py")
+@pytest.mark.skipif(not mini_model.MODEL_FILE.exists(), reason="not trained yet: python -m model.mini_train")
 @pytest.mark.parametrize("sentence, code", [
     ("roll ahead 24 cm", "f24"), ("swivel left by 60 degrees", "l60"), ("travel backwards 70 cm", "b50 b20"),
 ])

@@ -11,7 +11,7 @@ refused or cut short, the rest of the plan is dropped, because it no longer make
 sense. The model does not remember the last instruction, and it does not write its
 own replies: it picks one of the six below.
 
-To type to the model yourself, using a simulated rover:  python pilot.py
+To type to the model yourself, using a simulated rover:  python -m model.pilot
 """
 
 import re
@@ -53,7 +53,7 @@ def load():
     except ImportError as error:
         raise NoModel("The mini model needs PyTorch: pip install -r requirements.txt") from error
     except FileNotFoundError as error:
-        raise NoModel("The mini model has not been trained yet: python mini_train.py") from error
+        raise NoModel("The mini model has not been trained yet: python -m model.mini_train") from error
 
 
 def read_plan(code):

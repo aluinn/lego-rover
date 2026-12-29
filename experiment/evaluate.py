@@ -3,10 +3,10 @@ evaluate.py: the experiment. How well can each driver follow instructions?
 
 Run it from the lego-rover folder:
 
-    python evaluate.py                our mini model and the baseline, on the main 20
-    python evaluate.py --extra        the 40 extra instructions instead of the main 20
-    python evaluate.py --repeats 5    try each one 5 times (3 if you do not say)
-    python evaluate.py --only 6 10    only instructions 6 and 10
+    python -m experiment.evaluate                our mini model and the baseline, on the main 20
+    python -m experiment.evaluate --extra        the 40 extra instructions instead of the main 20
+    python -m experiment.evaluate --repeats 5    try each one 5 times (3 if you do not say)
+    python -m experiment.evaluate --only 6 10    only instructions 6 and 10
 
 There are two drivers. The mini model is our own tiny language model (mini_model.py).
 The baseline is a simple keyword matcher (baseline.py). They only ever drive the
